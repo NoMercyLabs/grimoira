@@ -218,7 +218,8 @@ public class CompactShapeRobustnessTests
             Assert.True(File.Exists(errorLogPath), $"expected an error log at {errorLogPath}");
             string logText = File.ReadAllText(errorLogPath);
             Assert.Contains("IOException", logText);
-            Assert.Contains(errorLogPath, stdout);
+            // Forward slashes: Markdown reads a backslash before punctuation as an escape (2026-11-30).
+            Assert.Contains($"Details: {errorLogPath.Replace('\\', '/')}", stdout);
         }
         finally
         {

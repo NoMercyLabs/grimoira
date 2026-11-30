@@ -356,6 +356,52 @@ public class CompactLedgerTests
             string restore = CompactRestoreTool.Execute(promptPayload);
 
             Assert.Contains("LEDGER LOSS: 1 of 3", restore);
+            Assert.Contains($"are not in {ledgerPath.Replace('\\', '/')}", restore);
+        }
+        finally
+        {
+            GrimoiraCliRunner.DeleteInstance(instance);
+            Directory.Delete(projectDir, recursive: true);
+        }
+    }
+
+    /// <summary>The brief is read as Markdown, where a backslash before punctuation is an escape: the
+    /// ledger at C:\Users\x\.grimoira\... showed as C:\Users\x.grimoira\... (2026-11-30). Every path the
+    /// brief prints (changed files, the ledger, the ledger pointer of a cut brief) uses forward slashes.</summary>
+    [Fact]
+    public void BriefNamesEveryPathWithForwardSlashes()
+    {
+        string projectDir = NewTempProjectDir();
+        string instance = HookPaths.ResolveInstance(projectDir);
+        try
+        {
+            string transcriptPath = Path.Combine(projectDir, "transcript.jsonl");
+            List<string> lines = [];
+            for (int i = 0; i < 30; i++)
+            {
+                lines.Add(JsonSerializer.Serialize(new { type = "user", message = new { content = $"Message {i}: {new string('b', 1000)}" }, timestamp = "2026-09-30T09:00:00Z" }));
+            }
+            lines.Add(JsonSerializer.Serialize(new
+            {
+                type = "assistant",
+                message = new
+                {
+                    content = new object[]
+                    {
+                        new { type = "tool_use", name = "Edit", input = new { file_path = @"C:\Work\proj\.hidden\Widget.cs" } },
+                    },
+                },
+                timestamp = "2026-09-30T09:01:00Z",
+            }));
+            File.WriteAllLines(transcriptPath, lines);
+
+            string stdout = CompactBriefTool.Execute(Payload(transcriptPath, projectDir, "sess-slash"));
+
+            string ledgerPath = HookPaths.LedgerPath(instance, "sess-slash").Replace('\\', '/');
+            Assert.Contains("- C:/Work/proj/.hidden/Widget.cs", stdout);
+            Assert.Contains($"kept whole in {ledgerPath}", stdout);
+            Assert.Contains($"earlier messages since the last compaction are in the ledger: {ledgerPath}", stdout);
+            Assert.DoesNotContain("\\", stdout);
         }
         finally
         {

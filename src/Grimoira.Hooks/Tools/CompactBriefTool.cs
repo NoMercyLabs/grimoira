@@ -104,7 +104,7 @@ public static partial class CompactBriefTool
             string logPath = ErrorLogPath(inst, sessionId);
             Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
             File.WriteAllText(logPath, $"{ex.GetType().FullName}: {ex.Message}\n{ex.StackTrace}\n");
-            return $"{message}\nDetails: {logPath}\n";
+            return $"{message}\nDetails: {HookPaths.ForDisplay(logPath)}\n";
         }
         catch
         {
@@ -167,7 +167,7 @@ public static partial class CompactBriefTool
             lines.Add("");
             lines.Add("Most recent:");
             lines.Add("");
-            foreach (string f in files.Skip(Math.Max(0, files.Count - 8))) lines.Add($"- {f}");
+            foreach (string f in files.Skip(Math.Max(0, files.Count - 8))) lines.Add($"- {HookPaths.ForDisplay(f)}");
             lines.Add("");
         }
 
@@ -181,7 +181,7 @@ public static partial class CompactBriefTool
 
         lines.Add("## Full verbatim record");
         lines.Add("");
-        lines.Add($"Every entry - the user's, the peers', and the assistant's own replies - is kept whole in {ledgerPath}");
+        lines.Add($"Every entry - the user's, the peers', and the assistant's own replies - is kept whole in {HookPaths.ForDisplay(ledgerPath)}");
         lines.Add("");
 
         return string.Join("\n", lines);
@@ -229,7 +229,7 @@ public static partial class CompactBriefTool
 
         if (cutIndex > 0)
         {
-            kept.Add($"{cutIndex} earlier messages since the last compaction are in the ledger: {ledgerPath}");
+            kept.Add($"{cutIndex} earlier messages since the last compaction are in the ledger: {HookPaths.ForDisplay(ledgerPath)}");
         }
         return kept;
     }
@@ -358,6 +358,6 @@ public static partial class CompactBriefTool
         return output;
     }
 
-    [GeneratedRegex(@"(^|[\\/])(scratchpad|\.?scratch|Temp|tmp)([\\/]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"(^|[\\/])(scratchpad|\.?scratch|Temp|tmp)([\\/]|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex ScratchPath();
 }

@@ -66,6 +66,11 @@ public static class HookPaths
 
     public static string BriefPath(string instance, string? sessionId) => SessionFile(instance, sessionId, ".md");
 
+    /// <summary>A path as hook text prints it: forward slashes. Hook text is read as Markdown, and Markdown
+    /// reads a backslash before punctuation as an escape, so C:\Users\x\.grimoira showed as
+    /// C:\Users\x.grimoira (2026-11-30). Windows, Git Bash and every tool here accept forward slashes.</summary>
+    public static string ForDisplay(string path) => path.Replace('\\', '/');
+
     /// <summary>Where the verbatim compaction ledger lives, next to <see cref="BriefPath"/>: the brief is a
     /// budget-limited summary of what the user said since the last compaction, the ledger is the full record
     /// (every user, mid-turn, peer and assistant entry) a brief that hit its budget points back to.</summary>

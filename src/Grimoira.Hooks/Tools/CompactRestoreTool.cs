@@ -107,7 +107,7 @@ public static class CompactRestoreTool
             int missing = userTexts.Count(t => !ledgerText.Contains(NormalizeNewlines(t), StringComparison.Ordinal));
             if (missing == 0) return "";
 
-            return $"LEDGER LOSS: {missing} of {userTexts.Count} user messages are not in {ledgerPath}\n\n";
+            return $"LEDGER LOSS: {missing} of {userTexts.Count} user messages are not in {HookPaths.ForDisplay(ledgerPath)}\n\n";
         }
         catch
         {
