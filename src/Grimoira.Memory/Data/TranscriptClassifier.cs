@@ -53,6 +53,39 @@ public static partial class TranscriptClassifier
         return outp;
     }
 
+    /// <summary>The same entries as <see cref="ReadEntries"/>, one at a time. An element is valid only
+    /// until the next one is requested; clone it to keep it.</summary>
+    public static IEnumerable<JsonElement> StreamEntries(string path)
+    {
+        foreach (string line in SharedRead.Lines(path))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            JsonDocument doc;
+            try { doc = JsonDocument.Parse(line); }
+            catch (JsonException) { continue; } // partial write
+            using (doc) yield return doc.RootElement;
+        }
+    }
+
+    /// <summary>One streaming pass over a transcript: the classified entries, the skipped count and the last
+    /// compaction boundary index, with <paramref name="each"/> called on every entry for a caller that
+    /// collects more. Holds no entry after its turn, so a multi-GB transcript costs only what it classifies.</summary>
+    public static (List<ClassifiedEntry> Entries, int Skipped, int Boundary) ScanTranscript(string path, Action<JsonElement>? each = null)
+    {
+        List<ClassifiedEntry> outp = [];
+        EntryPass pass = new();
+        int boundary = -1;
+        int i = 0;
+        foreach (JsonElement e in StreamEntries(path))
+        {
+            pass.Add(i, e, outp);
+            if (IsCompactionBoundary(e)) boundary = i;
+            each?.Invoke(e);
+            i++;
+        }
+        return (outp, pass.Skipped, boundary);
+    }
+
     private static bool IsNoiseEntry(JsonElement e) => IsTrue(e, "isSidechain") || IsTrue(e, "isMeta");
 
     /// <summary>The index of the last compaction-summary turn, or -1. The real marker Claude Code writes on
@@ -62,13 +95,15 @@ public static partial class TranscriptClassifier
     {
         int boundary = -1;
         for (int i = 0; i < entries.Count; i++)
-        {
-            JsonElement e = entries[i];
-            if (GetString(e, "type") != "user") continue;
-            string text = ExtractUserText(e).Trim();
-            if (IsTrue(e, "isCompactSummary") || ContinuedSummaryStart().IsMatchOrFalse(text)) boundary = i;
-        }
+            if (IsCompactionBoundary(entries[i])) boundary = i;
         return boundary;
+    }
+
+    private static bool IsCompactionBoundary(JsonElement e)
+    {
+        if (GetString(e, "type") != "user") return false;
+        string text = ExtractUserText(e).Trim();
+        return IsTrue(e, "isCompactSummary") || ContinuedSummaryStart().IsMatchOrFalse(text);
     }
 
     /// <summary>A user turn's own text: the plain string it usually is, or the text blocks joined with a

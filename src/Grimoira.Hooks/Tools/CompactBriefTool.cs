@@ -40,10 +40,15 @@ public static partial class CompactBriefTool
 
             instance = HookPaths.ResolveInstance(GetString(payload, "cwd"), projectDir);
             sessionId = GetString(payload, "session_id");
-            List<JsonElement> entries = ReadEntries(transcriptPath);
-            List<string> files = TouchedFiles(entries);
-            List<(string status, string content)> todos = OpenTodos(entries);
-            (List<ClassifiedEntry> classified, int skipped) = ClassifyEntries(entries);
+            TouchedFileCollector touched = new();
+            TodoCollector todoState = new();
+            (List<ClassifiedEntry> classified, int skipped, int boundary) = ScanTranscript(transcriptPath, e =>
+            {
+                touched.Add(e);
+                todoState.Add(e);
+            });
+            List<string> files = touched.Files;
+            List<(string status, string content)> todos = todoState.Open();
             List<(string root, string branch, int dirty, string head)> repos = RepoState(files);
 
             string ledgerPath = HookPaths.LedgerPath(instance, sessionId);
@@ -58,7 +63,6 @@ public static partial class CompactBriefTool
                 // best effort
             }
 
-            int boundary = LastCompactionBoundaryIndex(entries);
             List<string> said = Directives(classified, boundary, ledgerPath);
 
             string brief = BuildBrief(said, repos, files, todos, ledgerPath);
@@ -187,16 +191,6 @@ public static partial class CompactBriefTool
         return string.Join("\n", lines);
     }
 
-    private static IEnumerable<JsonElement> Blocks(List<JsonElement> entries)
-    {
-        foreach (JsonElement e in entries)
-        {
-            if (!TryGetObjectProperty(e, "message", out JsonElement msg)) continue;
-            if (!TryGetObjectProperty(msg, "content", out JsonElement content)) continue;
-            if (content.ValueKind != JsonValueKind.Array) continue;
-            foreach (JsonElement b in content.EnumerateArray()) yield return b;
-        }
-    }
 
     // The user's own words are the directive; a summary reliably keeps the task and drops the
     // constraints. Everything the user said since the last compaction boundary carries whole — no
@@ -265,39 +259,45 @@ public static partial class CompactBriefTool
         return string.Join("\n", lines) + "\n";
     }
 
-    private static List<string> TouchedFiles(List<JsonElement> entries)
+    private sealed class TouchedFileCollector
     {
-        HashSet<string> seen = [];
-        List<string> files = [];
-        foreach (JsonElement b in Blocks(entries))
-        {
-            if (GetString(b, "type") != "tool_use") continue;
-            string? name = GetString(b, "name");
-            if (name is not ("Edit" or "Write" or "NotebookEdit")) continue;
-            if (!TryGetObjectProperty(b, "input", out JsonElement input)) continue;
-            string? fp = GetString(input, "file_path");
-            if (fp is null || ScratchPath().IsMatchOrFalse(fp)) continue;
-            if (seen.Add(fp)) files.Add(fp);
-        }
-        return files;
-    }
+        private readonly HashSet<string> _seen = [];
+        public List<string> Files { get; } = [];
 
-    private static List<(string status, string content)> OpenTodos(List<JsonElement> entries)
-    {
-        List<(string status, string content)> todos = [];
-        foreach (JsonElement b in Blocks(entries))
+        public void Add(JsonElement entry)
         {
-            if (GetString(b, "type") != "tool_use" || GetString(b, "name") != "TodoWrite") continue;
-            if (!TryGetObjectProperty(b, "input", out JsonElement input)) continue;
-            if (!TryGetObjectProperty(input, "todos", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array) continue;
-
-            todos.Clear();
-            foreach (JsonElement t in arr.EnumerateArray())
+            foreach (JsonElement b in BlocksOf(entry))
             {
-                todos.Add((GetString(t, "status") ?? "", GetString(t, "content") ?? ""));
+                if (GetString(b, "type") != "tool_use") continue;
+                string? name = GetString(b, "name");
+                if (name is not ("Edit" or "Write" or "NotebookEdit")) continue;
+                if (!TryGetObjectProperty(b, "input", out JsonElement input)) continue;
+                string? fp = GetString(input, "file_path");
+                if (fp is null || ScratchPath().IsMatchOrFalse(fp)) continue;
+                if (_seen.Add(fp)) Files.Add(fp);
             }
         }
-        return [.. todos.Where(t => t.status != "completed")];
+    }
+
+    private sealed class TodoCollector
+    {
+        private readonly List<(string status, string content)> _todos = [];
+
+        public void Add(JsonElement entry)
+        {
+            foreach (JsonElement b in BlocksOf(entry))
+            {
+                if (GetString(b, "type") != "tool_use" || GetString(b, "name") != "TodoWrite") continue;
+                if (!TryGetObjectProperty(b, "input", out JsonElement input)) continue;
+                if (!TryGetObjectProperty(input, "todos", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array) continue;
+
+                _todos.Clear();
+                foreach (JsonElement t in arr.EnumerateArray())
+                    _todos.Add((GetString(t, "status") ?? "", GetString(t, "content") ?? ""));
+            }
+        }
+
+        public List<(string status, string content)> Open() => [.. _todos.Where(t => t.status != "completed")];
     }
 
     private static string Dirname(string path)

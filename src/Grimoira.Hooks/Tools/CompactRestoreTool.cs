@@ -94,9 +94,7 @@ public static class CompactRestoreTool
         {
             if (transcriptPath is null || !File.Exists(transcriptPath) || !File.Exists(ledgerPath)) return "";
 
-            List<JsonElement> entries = TranscriptClassifier.ReadEntries(transcriptPath);
-            (List<TranscriptClassifier.ClassifiedEntry> classified, _) = TranscriptClassifier.ClassifyEntries(entries);
-            int boundary = TranscriptClassifier.LastCompactionBoundaryIndex(entries);
+            (List<TranscriptClassifier.ClassifiedEntry> classified, _, int boundary) = TranscriptClassifier.ScanTranscript(transcriptPath);
 
             List<string> userTexts = [.. classified
                 .Where(c => c.Index <= boundary && TranscriptClassifier.IsUserFamily(c.Who))
