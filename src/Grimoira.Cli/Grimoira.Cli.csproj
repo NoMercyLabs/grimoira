@@ -17,6 +17,7 @@
   <ItemGroup>
     <Compile Include="../Grimoira.Store/Data/RegexTimeout.cs" Link="Data/RegexTimeout.cs" />
     <Compile Include="../Grimoira.Store/Data/JsonShape.cs" Link="Data/JsonShape.cs" />
+    <Compile Include="../Grimoira.Store/Data/SharedRead.cs" Link="Data/SharedRead.cs" />
     <Compile Include="../Grimoira.Memory/Data/TranscriptClassifier.cs" Link="Memory/TranscriptClassifier.cs" />
     <Compile Include="../Grimoira.Server/Data/CleanExitRecord.cs" Link="Data/CleanExitRecord.cs" />
     <Compile Include="../Grimoira.Hooks/Data/HookPaths.cs" Link="Hooks/HookPaths.cs" />

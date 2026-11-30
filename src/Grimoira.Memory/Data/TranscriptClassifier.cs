@@ -37,7 +37,7 @@ public static partial class TranscriptClassifier
     public static List<JsonElement> ReadEntries(string path)
     {
         List<JsonElement> outp = [];
-        foreach (string line in File.ReadAllLines(path))
+        foreach (string line in SharedRead.Lines(path))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             try
@@ -285,10 +285,10 @@ public static partial class TranscriptClassifier
         return string.Join(" | ", parts);
     }
 
-    [GeneratedRegex(@"^(This session is being continued|Caveat: The messages below|\[Request interrupted)", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"^(This session is being continued|Caveat: The messages below|\[Request interrupted)", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex ContinuedSummaryStart();
-    [GeneratedRegex("hook (feedback|additional context)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex("hook (feedback|additional context)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex HookFeedbackNotice();
-    [GeneratedRegex("from-name=\"([^\"]*)\"", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex("from-name=\"([^\"]*)\"", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex FromNameAttribute();
 }

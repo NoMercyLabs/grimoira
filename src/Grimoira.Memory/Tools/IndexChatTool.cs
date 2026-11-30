@@ -40,7 +40,7 @@ public sealed class IndexChatTool : ITool
         Dictionary<string, string> readPaths = new(StringComparer.Ordinal);
         Dictionary<string, bool> trackedPaths = new(StringComparer.OrdinalIgnoreCase);
         using SqliteTransaction transaction = connection.BeginTransaction();
-        foreach (string line in File.ReadLines(path))
+        foreach (string line in SharedRead.Lines(path))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             JsonDocument doc;

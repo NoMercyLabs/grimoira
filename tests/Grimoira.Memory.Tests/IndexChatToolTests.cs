@@ -81,6 +81,55 @@ public class IndexChatToolTests
         }
     }
 
+    // 2026-11-30: Claude Code reported "another program had its file open" on live sessions; the lock
+    // probe named Grimoira.Server 214 times in an hour. Claude Code keeps its transcript open for writing
+    // while the indexer reads it, so the read must share write access and must not hold the file.
+    [Fact]
+    public void IndexesATranscriptThatClaudeCodeStillHasOpenForWriting()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "grimoira-open-writer-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        string transcript = MakeFixtureTranscript("index-chat-open-writer-session");
+        try
+        {
+            string actual;
+            using (new FileStream(transcript, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            using (SqliteConnection connection = StoreConnection.Open(Path.Combine(root, "store.db")))
+            {
+                Grimoira.Store.Schema.SchemaRunner.Apply(connection, [new Grimoira.Memory.Schema.MemorySchema()]);
+                actual = new IndexChatTool().Execute(connection, transcript).Trim();
+            }
+
+            Assert.Contains("done: 5 turn(s) indexed", actual);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(root, recursive: true);
+            File.Delete(transcript);
+        }
+    }
+
+    [Fact]
+    public void TheCompactionReaderReadsATranscriptThatClaudeCodeStillHasOpenForWriting()
+    {
+        string transcript = MakeFixtureTranscript("classifier-open-writer-session");
+        try
+        {
+            int count;
+            using (new FileStream(transcript, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                count = Grimoira.Memory.Data.TranscriptClassifier.ReadEntries(transcript).Count;
+            }
+
+            Assert.True(count > 0, "expected the transcript entries");
+        }
+        finally
+        {
+            File.Delete(transcript);
+        }
+    }
+
     [Fact]
     public void RunningTwiceOnTheSameTranscriptIsIdempotent()
     {
