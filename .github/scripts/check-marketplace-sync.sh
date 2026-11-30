@@ -9,7 +9,10 @@ other="${1:-}"
 if [ -z "$other" ]; then
   other=$(mktemp)
   trap 'rm -f "$other"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/NoMercyLabs/skills/main/.claude-plugin/marketplace.json -o "$other"
+  # The contents API, not raw.githubusercontent.com: the raw CDN serves a copy up to 5 minutes old, so a
+  # release that bumps both repos failed this check 5 times in 2.2.8 and 2.2.9 (2026-11-30).
+  curl -fsSL -H "Accept: application/vnd.github.raw" \
+    https://api.github.com/repos/NoMercyLabs/skills/contents/.claude-plugin/marketplace.json -o "$other"
 fi
 
 python3 - .claude-plugin/marketplace.json "$other" <<'PY'
