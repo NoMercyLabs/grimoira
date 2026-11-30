@@ -229,6 +229,40 @@ public class CompactShapeRobustnessTests
     }
 
     [Fact]
+    public void RestoreAfterAFailedCompactionNamesTheErrorLogWithForwardSlashes()
+    {
+        string projectDir = NewTempProjectDir();
+        string instance = HookPaths.ResolveInstance(projectDir);
+        try
+        {
+            string transcriptPath = Path.Combine(projectDir, "transcript.jsonl");
+            File.WriteAllLines(transcriptPath,
+            [
+                JsonSerializer.Serialize(new { type = "user", message = new { content = "Fix the widget." }, timestamp = "2026-09-30T10:00:00Z" }),
+            ]);
+            CompactBriefTool.Execute(Payload(transcriptPath, projectDir, "sess-restore-failed"));
+            string briefPath = HookPaths.BriefPath(instance, "sess-restore-failed");
+            File.SetLastWriteTimeUtc(briefPath, DateTime.UtcNow.AddMinutes(-5));
+
+            using (new FileStream(transcriptPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                CompactBriefTool.Execute(Payload(transcriptPath, projectDir, "sess-restore-failed"));
+            }
+
+            string restore = CompactRestoreTool.Execute(JsonSerializer.Serialize(new { cwd = projectDir, session_id = "sess-restore-failed", transcript_path = transcriptPath }));
+
+            string errorLogPath = Path.Combine(HookPaths.InstanceDir(instance), "compact", "sess-restore-failed.error.log");
+            Assert.Contains("GRIMOIRA COMPACTION LEDGER FAILED: the last compaction attempt failed", restore);
+            Assert.Contains($"See {errorLogPath.Replace('\\', '/')}", restore);
+        }
+        finally
+        {
+            GrimoiraCliRunner.DeleteInstance(instance);
+            Directory.Delete(projectDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void PastedDocumentBlockAppearsWholeBeforeTypedText()
     {
         string projectDir = NewTempProjectDir();

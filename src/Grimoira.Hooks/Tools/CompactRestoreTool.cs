@@ -74,7 +74,7 @@ public static class CompactRestoreTool
             if (File.GetLastWriteTimeUtc(errorLogPath) <= File.GetLastWriteTimeUtc(briefPath)) return "";
             string firstLine = File.ReadLines(errorLogPath).FirstOrDefault() ?? "";
             return $"GRIMOIRA COMPACTION LEDGER FAILED: the last compaction attempt failed ({firstLine}). " +
-                $"The brief below is from an earlier compaction. See {errorLogPath}\n\n";
+                $"The brief below is from an earlier compaction. See {HookPaths.ForDisplay(errorLogPath)}\n\n";
         }
         catch
         {
