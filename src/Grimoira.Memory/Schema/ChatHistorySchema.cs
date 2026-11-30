@@ -10,7 +10,9 @@ public static class ChatHistorySchema
         using (SqliteCommand create = connection.CreateCommand())
         {
             create.CommandText = "CREATE TABLE IF NOT EXISTS chat(k TEXT PRIMARY KEY, session TEXT, ts TEXT, role TEXT, text TEXT);" +
-                "CREATE VIRTUAL TABLE IF NOT EXISTS chat_fts USING fts5(k UNINDEXED, text);";
+                "CREATE VIRTUAL TABLE IF NOT EXISTS chat_fts USING fts5(k UNINDEXED, text);" +
+                "CREATE TABLE IF NOT EXISTS chat_index_state(path TEXT PRIMARY KEY, byte_offset INTEGER NOT NULL, " +
+                "head_len INTEGER NOT NULL, head_hash TEXT NOT NULL, open_reads TEXT NOT NULL, open_asks TEXT NOT NULL);";
             create.ExecuteNonQuery();
         }
         HashSet<string> columns = [];

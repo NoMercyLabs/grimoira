@@ -158,9 +158,8 @@ public class IndexChatToolTests
             using (SqliteConnection connection = StoreConnection.Open(dbPath))
             {
                 string second = new IndexChatTool().Execute(connection, transcript).Trim();
-                // The second run re-reads the same 2 messages (upsert), so it reports 2 again, not 4 —
-                // the assertion that proves the run was idempotent, not merely repeatable.
-                Assert.Contains("5 turn(s)", second);
+                // The file did not grow, so the second run reads nothing and adds no rows.
+                Assert.Contains("0 turn(s)", second);
             }
 
             using SqliteConnection recheck = new($"Data Source={dbPath};Mode=ReadOnly");

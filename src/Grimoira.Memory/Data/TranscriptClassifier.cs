@@ -160,15 +160,29 @@ public static partial class TranscriptClassifier
     public static (List<ClassifiedEntry> Entries, int Skipped) ClassifyEntries(List<JsonElement> entries)
     {
         List<ClassifiedEntry> outp = [];
-        HashSet<string> seenAssistantText = [];
-        HashSet<string> seenQueued = [];
-        HashSet<string> askUserQuestionToolIds = [];
-        int skipped = 0;
+        EntryPass pass = new();
+        for (int i = 0; i < entries.Count; i++) pass.Add(i, entries[i], outp);
+        return (outp, pass.Skipped);
+    }
 
-        for (int i = 0; i < entries.Count; i++)
+    /// <summary>The same classification one entry at a time, so a caller that already streams a transcript
+    /// needs no list of every entry. <see cref="OpenAskIds"/> is the state a later run needs to pair an
+    /// AskUserQuestion answer with its question.</summary>
+    public sealed class EntryPass
+    {
+        private readonly HashSet<string> _seenAssistantText = [];
+        private readonly HashSet<string> _seenQueued = [];
+        private readonly HashSet<string> _askUserQuestionToolIds = [];
+        public int Skipped { get; private set; }
+        public IReadOnlyCollection<string> OpenAskIds => _askUserQuestionToolIds;
+        public void RestoreAskIds(IEnumerable<string> ids) { foreach (string id in ids) _askUserQuestionToolIds.Add(id); }
+
+        public void Add(int i, JsonElement e, List<ClassifiedEntry> outp)
         {
-            JsonElement e = entries[i];
-            if (e.ValueKind != JsonValueKind.Object || IsNoiseEntry(e)) continue;
+            HashSet<string> seenAssistantText = _seenAssistantText;
+            HashSet<string> seenQueued = _seenQueued;
+            HashSet<string> askUserQuestionToolIds = _askUserQuestionToolIds;
+            if (e.ValueKind != JsonValueKind.Object || IsNoiseEntry(e)) return;
 
             // One bad entry must never kill the whole classification pass: every guard above this method
             // already refuses to read a property of the wrong shape, but this is the backstop for whatever
@@ -187,15 +201,17 @@ public static partial class TranscriptClassifier
                         {
                             outp.Add(new ClassifiedEntry(i, timestamp, "User (answer)", $"{question}: {answer}"));
                         }
-                        continue;
+                        ForgetAnswered(e);
+                        return;
                     }
+                    ForgetAnswered(e);
 
-                    if (IsTrue(e, "isCompactSummary")) continue;
+                    if (IsTrue(e, "isCompactSummary")) return;
 
                     string trimmed = ExtractUserText(e).Trim();
-                    if (trimmed.Length == 0 || trimmed.StartsWith('<') || trimmed.StartsWith("Caveat:", StringComparison.Ordinal)) continue;
-                    if (ContinuedSummaryStart().IsMatchOrFalse(trimmed)) continue;
-                    if (HookFeedbackNotice().IsMatchOrFalse(trimmed[..Math.Min(60, trimmed.Length)])) continue;
+                    if (trimmed.Length == 0 || trimmed.StartsWith('<') || trimmed.StartsWith("Caveat:", StringComparison.Ordinal)) return;
+                    if (ContinuedSummaryStart().IsMatchOrFalse(trimmed)) return;
+                    if (HookFeedbackNotice().IsMatchOrFalse(trimmed[..Math.Min(60, trimmed.Length)])) return;
                     outp.Add(new ClassifiedEntry(i, timestamp, "User", trimmed));
                 }
                 else if (type == "assistant")
@@ -222,12 +238,12 @@ public static partial class TranscriptClassifier
                 }
                 else if (type == "attachment")
                 {
-                    if (!TryGetObjectProperty(e, "attachment", out JsonElement att)) continue;
-                    if (GetString(att, "type") != "queued_command") continue;
-                    if (GetString(att, "commandMode") == "task-notification") continue;
+                    if (!TryGetObjectProperty(e, "attachment", out JsonElement att)) return;
+                    if (GetString(att, "type") != "queued_command") return;
+                    if (GetString(att, "commandMode") == "task-notification") return;
 
                     string dedupeKey = GetString(att, "source_uuid") ?? GetString(e, "uuid") ?? "";
-                    if (dedupeKey.Length > 0 && !seenQueued.Add(dedupeKey)) continue;
+                    if (dedupeKey.Length > 0 && !seenQueued.Add(dedupeKey)) return;
 
                     string prompt = ExtractPrompt(att);
                     bool isPeer = TryGetObjectProperty(att, "origin", out JsonElement origin) && GetString(origin, "kind") == "peer";
@@ -246,10 +262,15 @@ public static partial class TranscriptClassifier
             }
             catch
             {
-                skipped++;
+                Skipped++;
             }
         }
-        return (outp, skipped);
+
+        private void ForgetAnswered(JsonElement e)
+        {
+            foreach (JsonElement b in BlocksOf(e))
+                if (GetString(b, "type") == "tool_result" && GetString(b, "tool_use_id") is { } id) _askUserQuestionToolIds.Remove(id);
+        }
     }
 
     /// <summary>A queued command's prompt: the plain string it usually is, or — 601 of 2,476 real

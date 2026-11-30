@@ -39,9 +39,17 @@ public sealed class IndexChatTool : ITool
         int stored = 0;
         Dictionary<string, string> readPaths = new(StringComparer.Ordinal);
         Dictionary<string, bool> trackedPaths = new(StringComparer.OrdinalIgnoreCase);
+        TranscriptClassifier.EntryPass pass = new();
+        List<TranscriptClassifier.ClassifiedEntry> classified = [], batch = [];
         using SqliteTransaction transaction = connection.BeginTransaction();
-        foreach (string line in SharedRead.Lines(path))
+        string stateKey = Path.GetFullPath(path);
+        long start = ResumeOffset(connection, transaction, stateKey, path, readPaths, pass);
+        long consumed = start;
+        (string Reads, string Asks)? beforePartial = null;
+        foreach ((string line, long end, bool terminated) in SharedRead.LinesFrom(path, start))
         {
+            if (terminated) consumed = end;
+            else beforePartial = (JsonSerializer.Serialize(readPaths), JsonSerializer.Serialize(pass.OpenAskIds));
             if (string.IsNullOrWhiteSpace(line)) continue;
             JsonDocument doc;
             try { doc = JsonDocument.Parse(line); }
@@ -50,6 +58,10 @@ public sealed class IndexChatTool : ITool
             {
                 JsonElement root = doc.RootElement;
                 if (root.ValueKind != JsonValueKind.Object) continue;
+                pass.Add(0, root, batch);
+                foreach (TranscriptClassifier.ClassifiedEntry entry in batch)
+                    if (entry.Who.StartsWith("Peer ", StringComparison.Ordinal) || entry.Who is "User (answer)" or "User (mid-turn)") classified.Add(entry);
+                batch.Clear();
                 string type = GetString(root, "type") ?? "";
                 if (type is not ("user" or "assistant")) continue;
                 if (!TryGetObjectProperty(root, "message", out JsonElement message) || message.ValueKind != JsonValueKind.Object) continue;
@@ -73,6 +85,8 @@ public sealed class IndexChatTool : ITool
                                 IsTrue(root, "isSidechain"));
                             stored++;
                         }
+                        if (type == "user" && GetString(block, "type") == "tool_result" && GetString(block, "tool_use_id") is { } doneId)
+                            readPaths.Remove(doneId);
                     }
                 }
                 // A user turn reads through the one transcript recogniser so a pasted document block is kept,
@@ -103,10 +117,72 @@ public sealed class IndexChatTool : ITool
                 stored++;
             }
         }
-        stored += StoreClassifiedEntries(connection, transaction, path, session);
+        stored += StoreClassifiedEntries(connection, transaction, classified, session);
+        SaveResume(connection, transaction, stateKey, path, consumed,
+            beforePartial?.Reads ?? JsonSerializer.Serialize(readPaths), beforePartial?.Asks ?? JsonSerializer.Serialize(pass.OpenAskIds));
         transaction.Commit();
         sb.AppendLine($"  {session}: {stored} turn(s)");
         return stored;
+    }
+
+    // A transcript only grows. The stored offset is trusted when the file is still at least that long and
+    // its first line (up to 4 KB) hashes the same; any other file is read from the start.
+    private static long ResumeOffset(SqliteConnection connection, SqliteTransaction transaction, string stateKey, string path,
+        Dictionary<string, string> readPaths, TranscriptClassifier.EntryPass pass)
+    {
+        using SqliteCommand find = connection.CreateCommand();
+        find.Transaction = transaction;
+        find.CommandText = "SELECT byte_offset,head_len,head_hash,open_reads,open_asks FROM chat_index_state WHERE path=$p";
+        find.Parameters.AddWithValue("$p", stateKey);
+        using SqliteDataReader reader = find.ExecuteReader();
+        if (!reader.Read()) return 0;
+        long offset = reader.GetInt64(0);
+        int headLen = reader.GetInt32(1);
+        if (offset <= 0 || headLen <= 0 || new FileInfo(path).Length < offset) return 0;
+        if (HeadHash(path, headLen) is not { } now || now.Length != headLen || now.Hash != reader.GetString(2)) return 0;
+        foreach ((string id, string source) in JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(3)) ?? []) readPaths[id] = source;
+        pass.RestoreAskIds(JsonSerializer.Deserialize<List<string>>(reader.GetString(4)) ?? []);
+        return offset;
+    }
+
+    private static void SaveResume(SqliteConnection connection, SqliteTransaction transaction, string stateKey, string path,
+        long offset, string openReads, string openAsks)
+    {
+        (int Length, string Hash) head = offset > 0 && HeadHash(path, 0) is { } first ? first : (0, "");
+        using SqliteCommand save = connection.CreateCommand();
+        save.Transaction = transaction;
+        save.CommandText = """
+            INSERT INTO chat_index_state(path,byte_offset,head_len,head_hash,open_reads,open_asks)
+            VALUES($p,$o,$l,$h,$r,$a)
+            ON CONFLICT(path) DO UPDATE SET byte_offset=excluded.byte_offset,head_len=excluded.head_len,
+                head_hash=excluded.head_hash,open_reads=excluded.open_reads,open_asks=excluded.open_asks
+            """;
+        save.Parameters.AddWithValue("$p", stateKey);
+        save.Parameters.AddWithValue("$o", offset);
+        save.Parameters.AddWithValue("$l", head.Length);
+        save.Parameters.AddWithValue("$h", head.Hash);
+        save.Parameters.AddWithValue("$r", openReads);
+        save.Parameters.AddWithValue("$a", openAsks);
+        save.ExecuteNonQuery();
+    }
+
+    /// <summary>Hash of the first <paramref name="length"/> bytes, or of the first line capped at 4 KB when
+    /// length is 0. Null when the file cannot be read.</summary>
+    private static (int Length, string Hash)? HeadHash(string path, int length)
+    {
+        try
+        {
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            byte[] buffer = new byte[length > 0 ? length : 4096];
+            int read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            if (length == 0)
+            {
+                int newline = Array.IndexOf(buffer, (byte)'\n', 0, read);
+                length = newline >= 0 ? newline + 1 : read;
+            }
+            return (read < length ? read : length, Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, Math.Min(read, length)))));
+        }
+        catch (IOException) { return null; }
     }
 
     /// <summary>The owner's words the streaming pass above cannot see: an AskUserQuestion answer lives in
@@ -114,10 +190,10 @@ public sealed class IndexChatTool : ITool
     /// <c>type: attachment</c> entry, not a user turn. Both come from the one transcript recogniser the
     /// PreCompact ledger uses (<see cref="TranscriptClassifier"/>), so the chat index and the ledger agree
     /// on what was said. Peers' queued messages are kept as agent_report, never as the owner's own words.</summary>
-    private static int StoreClassifiedEntries(SqliteConnection connection, SqliteTransaction transaction, string path, string session)
+    private static int StoreClassifiedEntries(SqliteConnection connection, SqliteTransaction transaction,
+        List<TranscriptClassifier.ClassifiedEntry> entries, string session)
     {
         int stored = 0;
-        (List<TranscriptClassifier.ClassifiedEntry> entries, _) = TranscriptClassifier.ClassifyEntries(TranscriptClassifier.ReadEntries(path));
         foreach (TranscriptClassifier.ClassifiedEntry entry in entries)
         {
             bool isPeer = entry.Who.StartsWith("Peer ", StringComparison.Ordinal);
