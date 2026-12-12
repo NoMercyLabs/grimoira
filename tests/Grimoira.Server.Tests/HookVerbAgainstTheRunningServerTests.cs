@@ -163,7 +163,7 @@ public sealed class HookVerbAgainstTheRunningServerTests : IDisposable
 
         _output.WriteLine($"{eventName}, server down: {elapsedMs} ms");
         Assert.Equal(0, exit);
-        Assert.True(elapsedMs < 2000, $"{eventName} took {elapsedMs} ms with the server down");
+        Assert.True(elapsedMs < 1500, $"{eventName} took {elapsedMs} ms with the server down");
     }
 
     // Each call is measured against the timeout its slot declares in hooks.json, 5 warm runs per event.

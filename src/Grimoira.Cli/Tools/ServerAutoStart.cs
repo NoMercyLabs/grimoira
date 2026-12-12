@@ -13,6 +13,10 @@ public static class ServerAutoStart
     /// <summary>Under the 15 s SessionStart timeout in hooks.json.</summary>
     public static readonly TimeSpan DefaultMaxWait = TimeSpan.FromSeconds(10);
 
+    /// <summary>How long one /health probe waits. A running server answers in milliseconds; a longer wait only
+    /// delays the server-down hook path past its 1.5 s budget (connect 500 ms + retry 200 ms + this).</summary>
+    public static readonly TimeSpan HealthProbeTimeout = TimeSpan.FromMilliseconds(300);
+
     /// <summary>True when /health answers, before or after a start.</summary>
     public static bool EnsureRunning(Func<bool> isHealthy, Func<bool> tryStart, TimeSpan maxWait, TimeSpan pollInterval)
     {
@@ -37,9 +41,13 @@ public static class ServerAutoStart
 
     /// <summary><see cref="EnsureRunning(Func{bool}, Func{bool}, TimeSpan, TimeSpan)"/> on the real data
     /// directory and server path: <see cref="DefaultDataDir"/> and <see cref="DefaultServerExe"/>.</summary>
-    public static bool EnsureRunning() => EnsureRunning(
-        () => IsHealthy(DefaultDataDir(), TimeSpan.FromSeconds(1)),
-        () => StartDetached(DefaultServerExe()),
+    public static bool EnsureRunning() => EnsureRunning(DefaultDataDir(), DefaultServerExe());
+
+    /// <summary><see cref="EnsureRunning(Func{bool}, Func{bool}, TimeSpan, TimeSpan)"/> on one data directory and
+    /// server executable.</summary>
+    public static bool EnsureRunning(string dataDir, string serverExe) => EnsureRunning(
+        () => IsHealthy(dataDir, HealthProbeTimeout),
+        () => StartDetached(serverExe),
         DefaultMaxWait,
         TimeSpan.FromMilliseconds(250));
 
