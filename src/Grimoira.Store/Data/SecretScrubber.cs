@@ -69,11 +69,12 @@ public static partial class SecretScrubber
     private static partial Regex BearerHeader();
     [GeneratedRegex(@"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?![A-Za-z0-9_-])", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex JsonWebToken();
-    [GeneratedRegex(@"\b(?:ghp_|gho_|github_pat_)[A-Za-z0-9_]{20,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex GithubToken();
-    [GeneratedRegex(@"\bsk-[A-Za-z0-9]{20,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
+    // Prefixed keys (sk-proj-, sk-ant-) carry dashes and underscores in the body; plain sk- keys do not.
+    [GeneratedRegex(@"\bsk-(?:(?:ant|proj|svcacct|admin)-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])|[A-Za-z0-9]{20,}\b)", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex OpenAiKey();
-    [GeneratedRegex(@"\bAKIA[A-Z0-9]{12,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex AwsAccessKeyId();
     [GeneratedRegex(@"\bxox[baprs]-[A-Za-z0-9-]{10,}\b", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex SlackToken();

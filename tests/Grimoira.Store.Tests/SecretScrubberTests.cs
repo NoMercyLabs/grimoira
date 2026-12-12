@@ -37,6 +37,13 @@ public partial class SecretScrubberTests
     [InlineData("gho_1234567890abcdefghijklmnopqrstuvwx", "github")]
     [InlineData("sk-abcdefghijklmnopqrstuvwxyzABCDEFGHIJ", "openai")]
     [InlineData("AKIAIOSFODNN7EXAMPLE", "aws")]
+    [InlineData("sk-proj-abcdefghij_klmnopqrst-uvwxyz0123456789ABCD", "openai")]
+    [InlineData("sk-ant-api03-abcdefghij_klmnopqrst-uvwxyz0123456789ABCD", "openai")]
+    [InlineData("sk-svcacct-abcdefghijklmnopqrstuvwxyz0123456789", "openai")]
+    [InlineData("ghs_1234567890abcdefghijklmnopqrstuvwx", "github")]
+    [InlineData("ghu_1234567890abcdefghijklmnopqrstuvwx", "github")]
+    [InlineData("ghr_1234567890abcdefghijklmnopqrstuvwx", "github")]
+    [InlineData("ASIAIOSFODNN7EXAMPLE", "aws")]
     [InlineData("xoxb-1234567890-1234567890123-abcdefghijklmnopqrstuvwx", "slack")]
     public void RedactsCommonKeyPrefixes(string secret, string kind)
     {
