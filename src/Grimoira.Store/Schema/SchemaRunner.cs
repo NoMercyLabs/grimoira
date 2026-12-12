@@ -38,8 +38,9 @@ public static class SchemaRunner
     /// provider at a time. RESTRUCTURE.md section 3.2, rule 5 ("backup before every step") and the
     /// migration path as a whole:
     /// <list type="number">
-    /// <item><description>A pre-step backup is made with <c>VACUUM INTO</c> and checked with
-    /// <c>PRAGMA integrity_check</c> before anything is touched.</description></item>
+    /// <item><description>One pre-run backup is made with <c>VACUUM INTO</c> and checked with
+    /// <c>PRAGMA integrity_check</c> before the first provider that has to apply touches the store; a run
+    /// with nothing to apply makes none.</description></item>
     /// <item><description>The provider's own statements run inside one transaction, so a statement that
     /// throws rolls back every earlier statement from the same provider — the store is left exactly as
     /// it was before this provider ran.</description></item>
@@ -65,20 +66,25 @@ public static class SchemaRunner
     {
         Directory.CreateDirectory(backupDirectory);
         List<string> applied = [];
+        string? backupPath = null; // one backup per run, taken before the first provider that changes the store
         foreach (ISchemaProvider provider in providers)
         {
             string hash = StatementsHash(provider);
-            string backupPath = Path.Combine(
-                backupDirectory,
-                $"pre-{provider.Name}-{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.db");
             try
             {
                 if (string.Equals(RecordedHash(connection, provider.Name), hash, StringComparison.Ordinal))
                     continue;
 
-                Backup(connection, backupPath);
-                if (!IntegrityOk(backupPath))
-                    return new SchemaRunResult(false, applied, $"backup integrity check failed for provider '{provider.Name}'", backupPath);
+                if (backupPath is null)
+                {
+                    backupPath = Path.Combine(
+                        backupDirectory,
+                        $"pre-{provider.Name}-{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.db");
+                    Backup(connection, backupPath);
+                    if (!IntegrityOk(backupPath))
+                        return new SchemaRunResult(false, applied, $"backup integrity check failed for provider '{provider.Name}'", backupPath);
+                }
+
                 ApplyOneProviderInTransaction(connection, provider, hash);
                 applied.Add(provider.Name);
             }

@@ -41,17 +41,34 @@ public class SchemaRunnerBackupOnChangeTests
 
         SchemaRunResult first = SchemaRunner.Run(store.Connection, providers, store.BackupDir);
         Assert.True(first.Success, first.Error);
-        Assert.Equal(3, store.BackupCount());
+        Assert.Equal(1, store.BackupCount());
         foreach (ISchemaProvider provider in providers)
             Assert.Equal(ExpectedHash(provider), store.ReadMeta()[$"schema:{provider.Name}"]);
 
         SchemaRunResult second = SchemaRunner.Run(store.Connection, providers, store.BackupDir);
         Assert.True(second.Success, second.Error);
-        Assert.Equal(3, store.BackupCount());
+        Assert.Equal(1, store.BackupCount());
     }
 
     [Fact]
-    public void AStoreWithTheOldMarkerValueGetsOneBackupPerProviderThenNone()
+    public void ARunWithSevenChangingProvidersMakesOneBackup()
+    {
+        using TempStore store = new("seven-steps");
+        ISchemaProvider[] providers =
+        [
+            new StoreSchema(),
+            .. Enumerable.Range(0, 6).Select(i => (ISchemaProvider)new TestProvider($"P{i}", $"CREATE TABLE IF NOT EXISTS p_{i}(id INTEGER PRIMARY KEY);")),
+        ];
+
+        SchemaRunResult result = SchemaRunner.Run(store.Connection, providers, store.BackupDir);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(7, result.AppliedProviders.Count);
+        Assert.Equal(1, store.BackupCount());
+    }
+
+    [Fact]
+    public void AStoreWithTheOldMarkerValueGetsOneBackupThenNone()
     {
         using TempStore store = new("legacy-marker");
         ISchemaProvider[] providers = [new StoreSchema(), ProviderA(), ProviderB()];
@@ -61,13 +78,13 @@ public class SchemaRunnerBackupOnChangeTests
 
         SchemaRunResult migrating = SchemaRunner.Run(store.Connection, providers, store.BackupDir);
         Assert.True(migrating.Success, migrating.Error);
-        Assert.Equal(3, store.BackupCount());
+        Assert.Equal(1, store.BackupCount());
         foreach (ISchemaProvider provider in providers)
             Assert.Equal(ExpectedHash(provider), store.ReadMeta()[$"schema:{provider.Name}"]);
 
         SchemaRunResult settled = SchemaRunner.Run(store.Connection, providers, store.BackupDir);
         Assert.True(settled.Success, settled.Error);
-        Assert.Equal(3, store.BackupCount());
+        Assert.Equal(1, store.BackupCount());
     }
 
     [Fact]
@@ -138,12 +155,11 @@ public class SchemaRunnerBackupOnChangeTests
         string[] kept = store.Backups();
         Assert.Equal(3, kept.Length);
         string[] madeByLastRun = [.. afterLastRun.Except(afterPreviousRun)];
-        Assert.Equal(2, madeByLastRun.Length);
-        Assert.Contains(madeByLastRun, path => Path.GetFileName(path).StartsWith("pre-Zeta-", StringComparison.Ordinal));
-        Assert.Contains(madeByLastRun, path => Path.GetFileName(path).StartsWith("pre-Alpha-", StringComparison.Ordinal));
-        foreach (string path in madeByLastRun) Assert.Contains(path, kept);
-        string third = Assert.Single(kept.Except(madeByLastRun));
-        Assert.Contains(third, afterPreviousRun);
+        string madeLast = Assert.Single(madeByLastRun);
+        Assert.StartsWith("pre-Zeta-", Path.GetFileName(madeLast), StringComparison.Ordinal);
+        Assert.Contains(madeLast, kept);
+        Assert.Equal(2, kept.Except(madeByLastRun).Count());
+        Assert.All(kept.Except(madeByLastRun), path => Assert.Contains(path, afterPreviousRun));
     }
 
     [Fact]

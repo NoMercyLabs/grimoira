@@ -67,11 +67,11 @@ public sealed class PluginFixture : IDisposable
     /// data folder; here it sits one folder above Data, and bootstrap.cs walks up to it the same way. The shape is
     /// the real file's (version 2, one list of installs per "name@marketplace" key, each with an installPath).
     /// </summary>
-    public void WriteInstalledPlugins(string installPath, string key = "grimoira@nomercylabs")
+    public void WriteInstalledPlugins(string installPath, string key = "grimoira@nomercylabs", string leadingEntries = "")
     {
         string escaped = installPath.Replace("\\", "\\\\");
         File.WriteAllText(Path.Combine(Dir, "installed_plugins.json"),
-            "{\n  \"version\": 2,\n  \"plugins\": {\n    \"" + key + "\": [\n      {\n        \"scope\": \"user\",\n        \"installPath\": \""
+            "{\n  \"version\": 2,\n  \"plugins\": {\n    \"" + key + "\": [\n      " + leadingEntries + "{\n        \"scope\": \"user\",\n        \"installPath\": \""
             + escaped + "\",\n        \"version\": \"1.0.0\",\n        \"installedAt\": \"2026-09-27T14:24:24.782Z\",\n        \"lastUpdated\": \"2026-09-30T01:07:46.825Z\"\n      }\n    ]\n  }\n}\n");
     }
 

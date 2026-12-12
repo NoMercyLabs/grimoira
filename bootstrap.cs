@@ -204,7 +204,8 @@ string? InstalledRootOrNull()
             }
 
             List<string> paths = [.. plugin.Value.EnumerateArray()
-                .Select(install => install.TryGetProperty("installPath", out JsonElement p) ? p.GetString() : null)
+                .Where(install => install.ValueKind == JsonValueKind.Object)
+                .Select(install => install.TryGetProperty("installPath", out JsonElement p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null)
                 .Where(p => !string.IsNullOrEmpty(p))
                 .Select(p => Path.GetFullPath(p!))];
             if (paths.Count == 0)

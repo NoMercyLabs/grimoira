@@ -42,6 +42,24 @@ public class InstalledRootTests
     }
 
     [Fact]
+    public void ANonObjectRegistryEntryIsSkippedAndTheStaleRootGuardStillHolds()
+    {
+        using PluginFixture f = new();
+        f.WriteInstalledPlugins(f.Root, leadingEntries: "\"junk\", null, [1],\n      ");
+        f.Run();
+        f.WaitForBuild();
+        string installedBuild = f.CurrentTarget()!;
+        string stale = f.AddStaleRoot("0.4.0");
+
+        f.Run(root: stale);
+        Thread.Sleep(3000);
+
+        Assert.False(File.Exists(Path.Combine(f.Data, "build.lock")), "the stale root started a build");
+        Assert.Equal(installedBuild, f.CurrentTarget());
+        Assert.Equal(f.Root, File.ReadAllText(Path.Combine(f.Data, "plugin-root.txt")));
+    }
+
+    [Fact]
     public void TheInstalledRootStillMovesCurrentWhenItsOwnBuildChanges()
     {
         using PluginFixture f = new();
