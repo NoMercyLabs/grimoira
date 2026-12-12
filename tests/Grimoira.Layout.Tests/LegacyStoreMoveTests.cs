@@ -138,12 +138,35 @@ public sealed class LegacyStoreMoveTests : IDisposable
     }
 
     [Fact]
-    public void WhenTheNewFolderHoldsARealStoreItWinsAndNothingMoves()
+    public void AnUnrelatedInstanceDbInTheNewFolderDoesNotStopTheMove()
     {
         MakeOld();
         Directory.CreateDirectory(Path.Combine(_home, ".grimoira", "mine"));
         File.WriteAllBytes(Path.Combine(_home, ".grimoira", "mine", "grimoira.db"), [1]);
+
+        Assert.True(LegacyStore.MoveIfNeeded(_home));
+
+        Assert.Equal(3, Count(NewDb));
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(_home, ".grimoira", "mine", "grimoira.db")));
+        Assert.Single(Directory.GetFiles(Path.Combine(_home, ".grimoira"), ".migrated-from-*"));
         Assert.False(LegacyStore.MoveIfNeeded(_home));
-        Assert.False(Directory.Exists(Path.Combine(_home, ".grimoira", "proj")));
+    }
+
+    [Fact]
+    public void AnInstanceThatExistsOnBothSidesKeepsTheNewCopyAndPutsTheOldBesideIt()
+    {
+        MakeOld();
+        Directory.CreateDirectory(Path.GetDirectoryName(NewDb)!);
+        using (SqliteConnection c = Open(NewDb))
+        {
+            Exec(c, "create table t(x integer)");
+            Exec(c, "insert into t values(1)");
+        }
+        SqliteConnection.ClearAllPools();
+
+        Assert.True(LegacyStore.MoveIfNeeded(_home));
+
+        Assert.Equal(1, Count(NewDb));
+        Assert.Equal(3, Count(NewDb + ".from-aitm"));
     }
 }

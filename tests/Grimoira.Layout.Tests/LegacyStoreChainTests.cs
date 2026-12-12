@@ -92,15 +92,15 @@ public sealed class LegacyStoreChainTests : IDisposable
     }
 
     [Fact]
-    public void ANewFolderHoldingARealDatabaseMeansNothingIsCopiedFromEitherOldFolder()
+    public void ANewFolderHoldingADatabaseWithoutAMarkerStillMovesAndKeepsItsOwnCopy()
     {
         MakeDb(NewDb, 1);
         MakeDb(Path.Combine(_home, ".grimora", "proj", "grimora.db"), 9);
         MakeDb(Path.Combine(_home, ".grimora", "other", "grimora.db"), 9);
 
-        Assert.False(LegacyStore.MoveIfNeeded(_home));
+        Assert.True(LegacyStore.MoveIfNeeded(_home));
         Assert.Equal(1, Count(NewDb));
-        Assert.False(Directory.Exists(Path.Combine(_home, ".grimoira", "other")));
+        Assert.Equal(9, Count(Path.Combine(_home, ".grimoira", "other", "grimoira.db")));
     }
 
     [Fact]

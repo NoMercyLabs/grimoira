@@ -4,8 +4,8 @@ namespace Grimoira.Store.Data;
 
 /// <summary>Compat shim (slice 32c): the store folder was <c>~/.aitm</c>, then <c>~/.grimora</c>; it is
 /// <c>~/.grimoira</c> now. Runs at server start, and in the file-based entry points (grimoira.cs, mcp.cs), and
-/// only while the new folder holds no migration marker and no instance database (an early log or an empty
-/// instance folder made by a hook does not count as a store). The source is
+/// only while the new folder holds no migration marker (an early log, an empty instance folder made by a hook
+/// or an instance database made by a test run does not count as a finished move). The source is
 /// <c>~/.grimora</c> when it exists (it is the newer), else <c>~/.aitm</c>. The old folders are never renamed,
 /// deleted or written: they stay as they are and are themselves the backup. Each database is copied with the SQLite backup API (consistent
 /// even while an old server has it open); other small files are copied plainly. Everything goes into
@@ -69,14 +69,13 @@ public static class LegacyStore
         }
     }
 
-    /// <summary>The new folder is a finished store when it holds a <c>.migrated-from-*</c> marker or an instance
-    /// database (<c>grimoira.db</c> in any subfolder). A missing folder, or one with only logs and empty folders,
-    /// still needs the move.</summary>
+    /// <summary>Only the <c>.migrated-from-*</c> marker means the move is done. An instance database in the new
+    /// folder does not: a stray one (a test run, a hook) must not make the old store look gone for good, and the
+    /// merge keeps any file that exists on both sides.</summary>
     private static bool NeedsMove(string newDir)
     {
         if (!Directory.Exists(newDir)) return true;
-        return !Directory.EnumerateFiles(newDir, ".migrated-from-*", SearchOption.TopDirectoryOnly).Any()
-            && !Directory.EnumerateFiles(newDir, "grimoira.db", SearchOption.AllDirectories).Any();
+        return !Directory.EnumerateFiles(newDir, ".migrated-from-*", SearchOption.TopDirectoryOnly).Any();
     }
 
     private static void MergeInto(string from, string to, string sourceName)
