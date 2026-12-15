@@ -78,7 +78,7 @@ public class SessionStartServerCheckTests
     }
 
     [Fact]
-    public void TheBuiltHookWithNoServerAndNoServerExeExitsZeroFastAndPrintsNothing()
+    public void TheBuiltHookWithNoServerAndNoServerExeExitsZeroFastAndSaysGrimoiraDidNotAnswer()
     {
         string dataDir = Directory.CreateTempSubdirectory("grimoira-ss-").FullName;
         try
@@ -90,7 +90,7 @@ public class SessionStartServerCheckTests
             });
 
             Assert.Equal(0, exit);
-            Assert.Equal("", stdout);
+            Assert.Contains("GRIMOIRA DID NOT ANSWER", stdout);
             Assert.True(sw.Elapsed < TimeSpan.FromSeconds(15), $"took {sw.Elapsed}");
         }
         finally

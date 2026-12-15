@@ -62,7 +62,7 @@ public static class Program
                 "PreCompact" => CompactBriefTool.Execute(stdin),
                 // The restore must answer with the server down; the recall (Facts and Memory) runs on the
                 // server. One envelope on stdout: restore first, then recall.
-                "UserPromptSubmit" => HookEnvelope.Merge(CompactRestoreTool.Execute(stdin), HookForwarder.ForwardDefault("UserPromptSubmit", stdin)),
+                "UserPromptSubmit" => RunPrompt(stdin),
                 // Slice 30: these handlers need Memory, Docs, Graph and Store, so the server runs them.
                 _ when HookForwarder.Deadlines.ContainsKey(eventName) => HookForwarder.ForwardDefault(eventName, stdin),
                 // Slice 28: start the server when /health does not answer; prints nothing, exits 0.
@@ -79,9 +79,12 @@ public static class Program
         if (output.Length > 0) Console.Out.Write(output);
     }
 
-    private static string RunSessionStart()
+    private static string RunPrompt(string stdin)
     {
-        SessionStartServerCheck.RunDefault();
-        return "";
+        string restore = CompactRestoreTool.Execute(stdin);
+        string recall = HookForwarder.ForwardDefault("UserPromptSubmit", stdin, out bool answered);
+        return AlwaysOnNotice.ForPrompt(restore, recall, answered);
     }
+
+    private static string RunSessionStart() => AlwaysOnNotice.ForSessionStart(ServerHandover.RunDefault());
 }

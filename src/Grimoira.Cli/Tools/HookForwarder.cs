@@ -41,7 +41,13 @@ public static class HookForwarder
     public static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
     public static string Forward(string eventName, string payload, string dataDir, string? projectDirEnv, TimeSpan deadline, Func<bool>? ensureServer = null)
+        => ForwardChecked(eventName, payload, dataDir, projectDirEnv, deadline, ensureServer, out _);
+
+    /// <summary><see cref="Forward"/> that says whether the server answered 200: empty body + answered = no hits;
+    /// empty body + not answered = down or late (<see cref="AlwaysOnNotice"/>).</summary>
+    public static string ForwardChecked(string eventName, string payload, string dataDir, string? projectDirEnv, TimeSpan deadline, Func<bool>? ensureServer, out bool answered)
     {
+        bool reached = false;
         try
         {
             // The deadline covers the whole call: connect, send, the server's work and reading the answer.
@@ -76,6 +82,7 @@ public static class HookForwarder
                 using (response)
                 {
                     if (response!.StatusCode != HttpStatusCode.OK) return "";
+                    reached = true;
                     return response.Content.ReadAsStringAsync(deadlineSource.Token).GetAwaiter().GetResult();
                 }
             }
@@ -83,21 +90,27 @@ public static class HookForwarder
             // The start of a new service and the waits for the old one do not take the token, so the whole flow runs
             // on its own task and the hook ends at its deadline whatever it is waiting on.
             Task<string> flow = Task.Run(Flow);
-            return flow.Wait(deadline) ? flow.Result : "";
+            string body = flow.Wait(deadline) ? flow.Result : "";
+            answered = reached && flow.IsCompletedSuccessfully;
+            return body;
         }
         catch
         {
             // fail open: a hook must never block or crash a session
+            answered = false;
             return "";
         }
     }
 
     /// <summary>The real call: the data dir Grimoira.Server uses, and the project Claude Code gave this hook.</summary>
-    public static string ForwardDefault(string eventName, string payload) => Forward(
+    public static string ForwardDefault(string eventName, string payload) => ForwardDefault(eventName, payload, out _);
+
+    public static string ForwardDefault(string eventName, string payload, out bool answered) => ForwardChecked(
         eventName,
         payload,
         ServerAutoStart.DefaultDataDir(),
         Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR"),
         Deadlines[eventName],
-        ServerAutoStart.EnsureRunning);
+        ServerAutoStart.EnsureRunning,
+        out answered);
 }
