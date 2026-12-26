@@ -12,6 +12,7 @@ namespace Grimoira.Hooks.Tests;
 /// JsonElement clone per line), so one compaction held the whole file in the server's heap (grimoira#28).
 /// The brief must stream the transcript: peak managed memory stays a small part of its size.
 /// </summary>
+[Collection(MemoryMeasurementCollection.Name)]
 public class CompactMemoryTests
 {
     private const int Turns = 3000;
@@ -68,6 +69,8 @@ public class CompactMemoryTests
         {
             while (!stop.IsCancellationRequested)
             {
+                // Only memory still in use counts: how much garbage waits for a collection differs per machine.
+                GC.Collect();
                 long now = GC.GetTotalMemory(false);
                 if (now > peak) peak = now;
                 Thread.Sleep(2);
