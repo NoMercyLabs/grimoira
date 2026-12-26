@@ -69,7 +69,8 @@ public sealed class HookVerbAgainstTheRunningServerTests : IDisposable
         Assert.Equal("UserPromptSubmit", doc.RootElement.GetProperty("hookSpecificOutput").GetProperty("hookEventName").GetString());
         Assert.Contains("Ship the hook slots on the published CLI.", doc.RootElement.GetProperty("hookSpecificOutput").GetProperty("additionalContext").GetString());
         Assert.Equal(0, secondExit);
-        Assert.Equal("", second);
+        Assert.DoesNotContain("Ship the hook slots on the published CLI.", second);
+        Assert.Contains("GRIMOIRA DID NOT ANSWER", second);
     }
 
     [Fact]
