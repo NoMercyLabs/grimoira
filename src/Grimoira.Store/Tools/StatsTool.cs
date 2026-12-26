@@ -15,6 +15,7 @@ public sealed class StatsTool : ITool
     public string Name => "stats";
     public string CliVerb => "stats";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help => "stats [--tokens]                     counts across every channel; --tokens: real BPE token cost (o200k_base) of docs + facts";
 
     public string ExecuteTokens(SqliteConnection connection, string instance)

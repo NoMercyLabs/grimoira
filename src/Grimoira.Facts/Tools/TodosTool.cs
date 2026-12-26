@@ -11,6 +11,7 @@ public sealed class TodosTool : ITool
     public string Name => "todos";
     public string CliVerb => "todos";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help => "todos                                 list open todos";
 
     public string Execute(SqliteConnection connection)

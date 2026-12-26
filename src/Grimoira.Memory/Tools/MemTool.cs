@@ -85,8 +85,8 @@ public sealed class MemTool(IUsageSignal usageSignal) : ITool
         }
         if (n == 0)
         {
-            GapLog.Record(connection, "mem", string.Join(' ', Tokens(terms)));
-            return $"no memory matches \"{terms}\" (gap logged).";
+            string logged = GapLog.TryRecord(connection, "mem", string.Join(' ', Tokens(terms))) ? " (gap logged)" : "";
+            return $"no memory matches \"{terms}\"{logged}.";
         }
         // Each row was appended with AppendLine on top of its own embedded trailing "\n" (grimoira.cs's old
         // MemCmd did the same via one Console.WriteLine per row) — CLI dispatch wraps this return value

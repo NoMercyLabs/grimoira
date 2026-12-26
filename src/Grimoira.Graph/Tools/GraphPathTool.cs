@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Grimoira.Store.Data;
 using Grimoira.Store.Tools;
 
 namespace Grimoira.Graph.Tools;
@@ -114,7 +115,8 @@ public sealed class GraphPathTool : ITool
         using (SqliteCommand idx = con.CreateCommand())
         {
             idx.CommandText = "CREATE INDEX IF NOT EXISTS edges_file_idx ON edges(file, symbol, line)";
-            idx.ExecuteNonQuery();
+            // Only speed depends on the index, so a busy store leaves it for a later call.
+            SideWrite.TryExecute(idx);
         }
         if (from.kind == to.kind && string.Equals(from.value, to.value, StringComparison.OrdinalIgnoreCase)) return [];
 

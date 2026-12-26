@@ -13,6 +13,7 @@ public sealed class CandidatesTool : ITool
     public string Name => "candidates";
     public string CliVerb => "candidates";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help => "candidates [--symbol <s>]             list pending edge candidates";
 
     public string Execute(SqliteConnection connection, string? symbol)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Grimoira.Store.Data;
 using Microsoft.Data.Sqlite;
 
 namespace Grimoira.Brain.Data;
@@ -23,7 +24,8 @@ public static class BrainUsage
                 """;
             command.Parameters.AddWithValue("$k", k);
             command.Parameters.AddWithValue("$ts", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-            command.ExecuteNonQuery();
+            // The first busy bump ends the loop: each further key would wait out the same writer.
+            if (!SideWrite.TryExecute(command)) return;
         }
     }
 }

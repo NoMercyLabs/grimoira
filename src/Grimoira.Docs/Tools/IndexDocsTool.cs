@@ -47,6 +47,14 @@ public sealed partial class IndexDocsTool : ITool
                 (content, _) = SecretScrubber.Redact(content);
                 string k = $"{key}#{idx}";
 
+                // docs_fts.k is unindexed, so replacing a row scans the whole table; an unchanged section writes nothing.
+                if (IsStored(connection, k, title, category, content, terms))
+                {
+                    chunkCount++;
+                    any = true;
+                    continue;
+                }
+
                 using (SqliteCommand upsert = connection.CreateCommand())
                 {
                     upsert.CommandText = """
@@ -83,6 +91,18 @@ public sealed partial class IndexDocsTool : ITool
         using (SqliteCommand commit = connection.CreateCommand()) { commit.CommandText = "COMMIT"; commit.ExecuteNonQuery(); }
 
         return $"indexed {docCount} doc(s) -> {chunkCount} section(s) [{category}]; shed {shedCount} outdated section(s).";
+    }
+
+    private static bool IsStored(SqliteConnection connection, string key, string title, string category, string content, string terms)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM docs WHERE k=$k AND title=$t AND category=$c AND content=$co AND terms=$te";
+        command.Parameters.AddWithValue("$k", key);
+        command.Parameters.AddWithValue("$t", title);
+        command.Parameters.AddWithValue("$c", category);
+        command.Parameters.AddWithValue("$co", content);
+        command.Parameters.AddWithValue("$te", terms);
+        return command.ExecuteScalar() is not null;
     }
 
     private static string PathTerms(string fullPath)
@@ -210,16 +230,16 @@ public sealed partial class IndexDocsTool : ITool
         }
     }
 
-    [GeneratedRegex(@"[\\/\-_. ]+", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"[\\/\-_. ]+", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex PathWordSeparators();
-    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex MarkdownLink();
-    [GeneratedRegex(@"\s{2,}", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\s{2,}", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex ConsecutiveWhitespace();
-    [GeneratedRegex(@"\b(very|really|just|actually|basically|simply|essentially|quite|somewhat|fairly|definitely|absolutely|literally|obviously|clearly|please|kindly)\b ?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\b(very|really|just|actually|basically|simply|essentially|quite|somewhat|fairly|definitely|absolutely|literally|obviously|clearly|please|kindly)\b ?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex FillerWords();
-    [GeneratedRegex(@"\p{Cs}", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\p{Cs}", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex Surrogates();
-    [GeneratedRegex(@"[ \t]{2,}", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"[ \t]{2,}", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex RepeatedSpacesAndTabs();
 }

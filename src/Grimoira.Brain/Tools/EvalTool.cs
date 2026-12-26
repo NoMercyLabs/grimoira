@@ -50,6 +50,7 @@ public sealed class EvalTool : ITool
     public string Name => "eval";
     public string CliVerb => "eval";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help =>
         "eval                                    run the built-in accuracy benchmark (fixed answerable/" +
         "unanswerable questions) against the verified-facts channel. No args.";

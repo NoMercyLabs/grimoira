@@ -15,6 +15,7 @@ public sealed class BrainAuditTool : ITool
     public string Name => "brain audit";
     public string CliVerb => "brain audit";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help =>
         "brain audit                            read-only integrity report: orphan nodes, duplicate " +
         "labels, incomplete placement, unconsumed seams, dead-reference triples, contradictions. No args.";

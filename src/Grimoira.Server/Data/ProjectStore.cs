@@ -47,6 +47,9 @@ public sealed class ProjectStore(string dataDir) : IDisposable
                 throw new InvalidOperationException($"could not open project store '{instance}': {schema.Error}");
             }
 
+            // The chat verbs ensure this schema on each call; done here, a reader beside an index job writes nothing.
+            ChatHistorySchema.Ensure(connection);
+
             ProjectHandle handle = new(connection, dbPath);
             _handles[instance] = handle;
             return handle;
@@ -81,7 +84,7 @@ public sealed class ProjectHandle(SqliteConnection connection, string dbPath)
 
     /// <summary>How long a reader's own side write (a gap log, a usage bump) waits for the writer before it
     /// is dropped; short on purpose, so a read never waits on a long index job.</summary>
-    private const int ReaderBusyTimeoutMs = 3000;
+    private const int ReaderBusyTimeoutMs = 1000;
 
     /// <summary>A second connection to the same file for one read-only call. The caller disposes it.</summary>
     public SqliteConnection OpenReader()

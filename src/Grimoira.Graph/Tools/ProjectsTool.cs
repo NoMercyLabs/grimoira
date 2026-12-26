@@ -12,6 +12,7 @@ public sealed class ProjectsTool : ITool
     public string Name => "projects";
     public string CliVerb => "projects";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help => "projects                            list registered projects";
 
     public string Execute(SqliteConnection connection)

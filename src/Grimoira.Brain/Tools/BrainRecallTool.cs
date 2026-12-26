@@ -94,7 +94,7 @@ public sealed class BrainRecallTool : ITool
         string fallbackHeader = "  (no FTS match — substring fallback)\n";
         (string fbOutput, List<string> fbKeys) = BrainCliRows.RunReader(fb);
         BrainUsage.Reinforce(connection, fbKeys);
-        if (fbKeys.Count == 0) GapLog.Record(connection, "brain_recall", string.Join(' ', toks));
+        if (fbKeys.Count == 0) GapLog.TryRecord(connection, "brain_recall", string.Join(' ', toks));
         return fallbackHeader + fbOutput;
     }
 

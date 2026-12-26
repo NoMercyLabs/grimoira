@@ -11,7 +11,8 @@ namespace Grimoira.Server.Data;
 ///
 /// The project comes from <see cref="RequestProjectResolver"/> (an <c>--instance</c> in the args is the explicit
 /// instance, the body <c>cwd</c> the request's own cwd); the server's own env is never read. The verb runs through
-/// <see cref="CliDispatch.RunOnStore"/> on the project's one open connection, under its writer gate.
+/// <see cref="CliDispatch.RunOnStore"/> on the project's one open connection, under its writer gate; a verb in
+/// <see cref="CliReadVerbs"/> runs on its own reader connection and takes no gate.
 ///
 /// Every exception becomes exit 1 with one short stderr line. A call that does not finish in time answers
 /// exit 124; a verb cannot be cancelled mid-statement, so it keeps running on its own thread and holds the
@@ -38,7 +39,7 @@ internal static class CliEndpoint
         "seed", "learn-batch", "tidy", "distill",
     };
 
-    /// <summary>Runs one verb on the project's open connection. A seam so a test can hold a verb past its timeout.</summary>
+    /// <summary>Runs one verb on a connection the server opened. A seam so a test can hold a verb past its timeout.</summary>
     internal delegate int VerbRunner(string[] args, string cwd, TextWriter stdout, TextWriter stderr,
         string instance, string dataDir, SqliteConnection connection);
 
@@ -79,7 +80,9 @@ internal static class CliEndpoint
             TimeSpan timeout = timeoutOverride ?? TimeoutFor(args);
             Stopwatch clock = Stopwatch.StartNew();
             ProjectHandle handle = store.Acquire(instance);
-            if (!await handle.Gate.WaitAsync(timeout, context.RequestAborted))
+            // A verb that only reads never queues behind a writer: it gets its own connection (issue #29).
+            bool readsOnly = CliReadVerbs.Contains(args);
+            if (!readsOnly && !await handle.Gate.WaitAsync(timeout, context.RequestAborted))
             {
                 CallLog.Record(handle, $"cli:{args.FirstOrDefault() ?? "help"}", instance, (long)clock.Elapsed.TotalMilliseconds, 0);
                 return Answer(TimeoutExitCode, "",
@@ -97,12 +100,14 @@ internal static class CliEndpoint
             IDisposable orphanGuard = idleExit.Begin();
             try
             {
-                work = Task.Run(() => RunHoldingGate(runVerb, handle, orphanGuard, args, cwd, stdout, stderr, instance, dataDir, waitedMs, holdStart));
+                work = readsOnly
+                    ? Task.Run(() => RunOnReader(runVerb, handle, orphanGuard, args, cwd, stdout, stderr, instance, dataDir, holdStart))
+                    : Task.Run(() => RunHoldingGate(runVerb, handle, orphanGuard, args, cwd, stdout, stderr, instance, dataDir, waitedMs, holdStart));
             }
             catch
             {
                 orphanGuard.Dispose();
-                handle.Gate.Release();
+                if (!readsOnly) handle.Gate.Release();
                 CallLog.Record(handle, $"cli:{args.FirstOrDefault() ?? "help"}", instance, waitedMs, CallLog.Milliseconds(holdStart));
                 throw;
             }
@@ -113,8 +118,11 @@ internal static class CliEndpoint
             Task finished = await Task.WhenAny(work, Task.Delay(left, delayCancel.Token));
             await delayCancel.CancelAsync();
             if (finished != work)
+            {
+                string holds = readsOnly ? "." : $" and holds project '{instance}' until it ends.";
                 return Answer(TimeoutExitCode, "",
-                    $"error: timed out after {timeout.TotalSeconds:0} s; '{string.Join(' ', args.Take(2))}' is still running on the server and holds project '{instance}' until it ends.");
+                    $"error: timed out after {timeout.TotalSeconds:0} s; '{string.Join(' ', args.Take(2))}' is still running on the server{holds}");
+            }
 
             int exit = await work;
             return Answer(exit, stdout.ToString(), stderr.ToString());
@@ -122,6 +130,27 @@ internal static class CliEndpoint
         catch (Exception ex)
         {
             return Answer(1, "", $"error: {ex.GetType().Name}: {FirstLine(ex.Message)}");
+        }
+    }
+
+    /// <summary>Runs a reading verb beside the writer, on a connection that lives as long as the verb.</summary>
+    private static int RunOnReader(VerbRunner runVerb, ProjectHandle handle, IDisposable orphanGuard, string[] args, string cwd,
+        StringWriter stdout, StringWriter stderr, string instance, string dataDir, long holdStart)
+    {
+        try
+        {
+            using SqliteConnection reader = handle.OpenReader();
+            return runVerb(args, cwd, stdout, stderr, instance, dataDir, reader);
+        }
+        catch (Exception ex)
+        {
+            stderr.WriteLine($"error: {ex.GetType().Name}: {FirstLine(ex.Message)}");
+            return 1;
+        }
+        finally
+        {
+            CallLog.Record(handle, $"cli:{args.FirstOrDefault() ?? "help"}", instance, 0, CallLog.Milliseconds(holdStart));
+            orphanGuard.Dispose();
         }
     }
 

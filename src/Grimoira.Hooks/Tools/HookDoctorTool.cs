@@ -20,6 +20,7 @@ public sealed partial class HookDoctorTool : ITool
     public string Name => "hooks-doctor";
     public string CliVerb => "hooks-doctor";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help => "hooks-doctor [--project <dir>]        find duplicate hook registrations (plugin vs. direct)";
 
     /// <summary>Ported verbatim from hook-doctor.mjs's <c>auditHooks(user, project, plugin)</c>: each
@@ -109,10 +110,10 @@ public sealed partial class HookDoctorTool : ITool
         }
     }
 
-    [GeneratedRegex(@"[a-z0-9-]+\.mjs\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"[a-z0-9-]+\.mjs\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex HookScriptName();
-    [GeneratedRegex(@"(^|[/\\])grimoira[/\\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"(^|[/\\])grimoira[/\\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex GrimoiraInstallPath();
-    [GeneratedRegex("^grimoira@", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, RegexTimeout.Milliseconds)]
+    [GeneratedRegex("^grimoira@", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex GrimoiraPluginKey();
 }

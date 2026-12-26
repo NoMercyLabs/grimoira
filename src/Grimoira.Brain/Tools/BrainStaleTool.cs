@@ -15,6 +15,7 @@ public sealed class BrainStaleTool : ITool
     public string Name => "brain stale";
     public string CliVerb => "brain stale";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help =>
         "brain stale [--days N]                 nodes older than N days (default 30) and never " +
         "re-confirmed against current code. Re-check, then: grimoira brain verify <key>.";

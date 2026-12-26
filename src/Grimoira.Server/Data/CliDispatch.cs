@@ -1,4 +1,5 @@
 using System.Globalization;
+using Grimoira.Brain.Data;
 using Grimoira.Brain.Tools;
 using Grimoira.Docs.Tools;
 using Grimoira.Facts.Tools;
@@ -85,30 +86,8 @@ public static class CliDispatch
             using SqliteConnection? owned = shared is null ? new($"Data Source={_dbPath};Foreign Keys=True;Pooling=False") : null;
             _db = shared ?? owned!;
             if (owned is not null) _db.Open();
-            // SQLite serialises writers, and Init/InitBrain below are DDL, so even `query` takes the write lock.
-            // Without a busy timeout a momentary writer (session indexer, MCP server, a second CLI) makes the
-            // command throw SQLITE_BUSY and the process hard-crash, so callers read the store as broken and fall
-            // back to grepping the tree. Wait for the writer instead of dying.
-            // The indexer can hold the write lock for minutes, and 5 seconds was not enough: `grimoira add` died with
-            // "database is locked" mid-sentence while the SessionEnd doc indexer ran.
-            Exec("PRAGMA busy_timeout=30000");
-            // WAL is the actual cure: under the default rollback journal a single writer (the async SessionEnd
-            // doc indexer runs for minutes) blocks every reader outright, so concurrent CLI/MCP/hook reads died.
-            // No-op once the store is already WAL, and switching journal mode itself needs a lock — so a failure
-            // here means someone else is mid-write, which is not a reason to kill the command.
-            TryExec("PRAGMA journal_mode=WAL");
-
-            // Init and InitBrain are CREATE TABLE IF NOT EXISTS, which is DDL, which takes the WRITE lock — so
-            // every `query` and every hook lookup was contending with the indexer just to confirm a schema that
-            // had not changed. user_version is a header read with no lock, so the common case now touches nothing.
-            // BUMP THIS whenever the schema changes; otherwise an existing store never learns about the new table.
-            const int schemaVersion = 3;
-            if (ScalarLong("PRAGMA user_version") != schemaVersion)
-            {
-                Init();
-                InitBrain();
-                Exec($"PRAGMA user_version={schemaVersion}");
-            }
+            // A reading verb on the server's reader keeps its short lock wait and writes no schema.
+            if (shared is null || !CliReadVerbs.Contains(a)) PrepareForWriting();
 
 
 
@@ -492,6 +471,26 @@ public static class CliDispatch
             return p;
         }
 
+        private void PrepareForWriting()
+        {
+            // Another process (session indexer, a second CLI) can hold the write lock for minutes, and the DDL
+            // below takes that lock too. Wait for the writer instead of dying with "database is locked".
+            Exec("PRAGMA busy_timeout=30000");
+            // Under the rollback journal one writer blocks every reader. Switching needs a lock, so a failure
+            // only means someone else is mid-write.
+            TryExec("PRAGMA journal_mode=WAL");
+
+            // user_version is a header read with no lock, so a current store takes no write lock here.
+            // BUMP THIS whenever the schema changes; otherwise an existing store never learns about the new table.
+            const int schemaVersion = 3;
+            if (ScalarLong("PRAGMA user_version") != schemaVersion)
+            {
+                Init();
+                InitBrain();
+                Exec($"PRAGMA user_version={schemaVersion}");
+            }
+        }
+
         private void Exec(string sql)
         {
             using SqliteCommand c = _db.CreateCommand();
@@ -550,14 +549,7 @@ public static class CliDispatch
             Exec("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);");
         }
 
-        private void LogGap(string tool, string query)
-        {
-            string norm = string.Join(' ', Tokens(query));
-            if (norm.Length < 3) return;
-            Run(@"INSERT INTO gaps(query,tool,misses,first_ts,last_ts) VALUES($q,$t,1,$ts,$ts)
-                ON CONFLICT(query) DO UPDATE SET misses=misses+1, last_ts=$ts, status='open', tool=$t",
-                ("$q", norm), ("$t", tool), ("$ts", Now()));
-        }
+        private void LogGap(string tool, string query) => GapLog.TryRecord(_db, tool, string.Join(' ', Tokens(query)));
 
         // BRAIN v2 — a structured copy of the operator's mental model: a uniform (s,p,o) triple graph over typed
         // nodes, with a placement/convention slot overlay and a ref bridge into the existing channels. Bi-temporal
@@ -840,15 +832,7 @@ public static class CliDispatch
             return keys;
         }
 
-        // Reinforce surfaced nodes: bump hits + recency. Guarded on live-node existence so non-node first columns
-        // (slot names, project shorthands) never create junk usage rows. This is the automatic half of "smarter with use".
-        private void Reinforce(IEnumerable<string> keys)
-        {
-            foreach (string k in keys.Where(s => s.Length > 0).Distinct())
-                Run("INSERT INTO usage(node_k,hits,last_used) SELECT $k,1,$ts WHERE EXISTS(SELECT 1 FROM node_now WHERE k=$k) " +
-                    "ON CONFLICT(node_k) DO UPDATE SET hits=hits+1, last_used=$ts",
-                    ("$k", k), ("$ts", Now()));
-        }
+        private void Reinforce(IEnumerable<string> keys) => BrainUsage.Reinforce(_db, keys);
 
         // Free-text recall — DB-side alias expansion -> porter FTS5 seed (live-filtered) -> same-statement traversal
         // to who-uses-it + ref-pulled fact/rule. One natural-language question, one query.

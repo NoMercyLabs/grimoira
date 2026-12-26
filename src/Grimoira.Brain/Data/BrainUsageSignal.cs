@@ -30,6 +30,7 @@ public sealed class BrainUsageSignal : IUsageSignal
             command.Parameters.AddWithValue("$c", channel);
             command.Parameters.AddWithValue("$p", payloadKey);
             command.Parameters.AddWithValue("$ts", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+            command.CommandTimeout = SideWrite.TimeoutSeconds;
             try { command.ExecuteNonQuery(); } catch (SqliteException) { }
         }
     }

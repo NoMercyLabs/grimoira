@@ -1,4 +1,5 @@
 using Grimoira.Brain.Data;
+using Grimoira.Store.Data;
 using Grimoira.Store.Tools;
 using Microsoft.Data.Sqlite;
 
@@ -114,6 +115,7 @@ public sealed class BrainPlaceTool : ITool
             string norm = string.Join(' ', McpTokens(codekind));
             if (norm.Length < 3) return "";
             using SqliteCommand g = connection.CreateCommand();
+            g.CommandTimeout = SideWrite.TimeoutSeconds;
             g.CommandText = """
                 INSERT INTO gaps(query,tool,misses,first_ts,last_ts)
                 VALUES($q,$t,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now'))

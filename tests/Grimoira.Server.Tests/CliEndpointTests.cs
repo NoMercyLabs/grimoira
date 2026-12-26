@@ -143,6 +143,81 @@ public sealed partial class CliEndpointTests : IDisposable
         Assert.True(indexed, "queued doc index did not finish");
     }
 
+    public static TheoryData<string> ReadVerbs() =>
+    [
+        "findings", "todos", "stats", "stats --tokens", "projects", "candidates", "query nothing", "history nothing",
+        "mem nothing", "mem --hard", "recall nothing", "doc nothing", "impact nothing", "graph-query nothing",
+        "graph-path one two", "graph-explain nothing", "chat list", "chat count", "eval", "help", "brain core",
+        "brain scope nothing", "brain common nothing", "brain place nothing", "brain recall nothing",
+        "brain impact nothing", "brain why nothing", "brain stale", "brain audit", "brain stats", "brain gaps",
+    ];
+
+    [Theory]
+    [MemberData(nameof(ReadVerbs))]
+    public async Task AReadOnlyVerbAnswersWhileAnIndexJobHoldsTheProjectGate(string commandLine)
+    {
+        using WebApplicationFactory<Program> factory = Factory();
+        using HttpClient client = Client(factory);
+        string[] args = commandLine.Split(' ');
+        string instance = "test-cli-read-" + Guid.NewGuid().ToString("N");
+        ProjectHandle handle = factory.Services.GetRequiredService<ProjectStore>().Acquire(instance);
+        CliAnswer free = await PostCli(client, args, instanceHeader: instance);
+
+        await handle.Gate.WaitAsync();
+        CliAnswer held;
+        try
+        {
+            held = await PostCli(client, args, instanceHeader: instance).WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            handle.Gate.Release();
+        }
+
+        Assert.Equal(free.ExitCode, held.ExitCode);
+        Assert.Equal(WithoutDurations(free.Stdout), WithoutDurations(held.Stdout));
+        Assert.Equal(free.Stderr, held.Stderr);
+    }
+
+    [Theory]
+    [InlineData("query nothinghere")]
+    [InlineData("mem nothinghere")]
+    [InlineData("brain recall nothinghere")]
+    [InlineData("brain place nothinghere")]
+    [InlineData("recall nothinghere")]
+    [InlineData("chat list")]
+    [InlineData("graph-path one two")]
+    public async Task AReadThatMissesWhileAJobIsWritingAnswersAndClaimsNoLoggedGap(string commandLine)
+    {
+        using WebApplicationFactory<Program> factory = Factory();
+        using HttpClient client = Client(factory);
+        string instance = "test-cli-read-miss-" + Guid.NewGuid().ToString("N");
+        ProjectHandle handle = factory.Services.GetRequiredService<ProjectStore>().Acquire(instance);
+
+        await handle.Gate.WaitAsync();
+        CliAnswer answer;
+        try
+        {
+            using SqliteCommand write = handle.Connection.CreateCommand();
+            write.CommandText = "BEGIN IMMEDIATE";
+            write.ExecuteNonQuery();
+            answer = await PostCli(client, commandLine.Split(' '), instanceHeader: instance)
+                .WaitAsync(TimeSpan.FromSeconds(10));
+            write.CommandText = "ROLLBACK";
+            write.ExecuteNonQuery();
+        }
+        finally
+        {
+            handle.Gate.Release();
+        }
+
+        Assert.Equal(0, answer.ExitCode);
+        Assert.Equal("", answer.Stderr);
+        Assert.DoesNotContain("gap logged", answer.Stdout);
+    }
+
+    private static string WithoutDurations(string text) => DurationMs().Replace(text, "Tms");
+
     public static TheoryData<string, string[]> Cases() => new()
     {
         { "help", ["help"] },
@@ -319,7 +394,7 @@ public sealed partial class CliEndpointTests : IDisposable
             CliAnswer timedOut;
             try
             {
-                timedOut = await PostCli(client, ["todos"], instanceHeader: instance);
+                timedOut = await PostCli(client, ["add", "--term", "timedoutterm", "--value", "v"], instanceHeader: instance);
             }
             finally
             {
@@ -363,6 +438,9 @@ public sealed partial class CliEndpointTests : IDisposable
         Assert.False(Directory.Exists(_binDataDir), "bin CLI test store survived cleanup");
     }
 
-    [GeneratedRegex(@"\(\d+[.,]\d+ms\)", RegexOptions.None, RegexTimeout.Milliseconds)]
+    [GeneratedRegex(@"\(\d+[.,]\d+ms\)", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
     private static partial Regex ParenthesisedTimingMs();
+
+    [GeneratedRegex(@"\d+[.,]\d+ms", RegexOptions.None, matchTimeoutMilliseconds: RegexTimeout.Milliseconds)]
+    private static partial Regex DurationMs();
 }

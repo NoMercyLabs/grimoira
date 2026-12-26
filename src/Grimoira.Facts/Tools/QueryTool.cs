@@ -51,8 +51,8 @@ public sealed class QueryTool(IUsageSignal usageSignal) : ITool
             Search(connection, terms, 5);
         if (rows.Count == 0)
         {
-            GapLog.Record(connection, "query", string.Join(' ', CliTokens(terms)));
-            return $"no confident answer for \"{terms}\" — not in the knowledge base (refusing rather than guessing; gap logged). ({ms:F2}ms)";
+            string logged = GapLog.TryRecord(connection, "query", string.Join(' ', CliTokens(terms))) ? "; gap logged" : "";
+            return $"no confident answer for \"{terms}\" — not in the knowledge base (refusing rather than guessing{logged}). ({ms:F2}ms)";
         }
         StringBuilder sb = new();
         foreach ((string term, string category, string value, string source, double score) in rows)

@@ -1,3 +1,4 @@
+using Grimoira.Docs.Schema;
 using Grimoira.Docs.Tools;
 using Grimoira.Store.Data;
 using Grimoira.TestSupport;
@@ -116,6 +117,36 @@ public class IndexDocsToolTests
         finally
         {
             GrimoiraCliRunner.DeleteInstance(instance);
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RunningAgainOnUnchangedFilesWritesNoRow()
+    {
+        string dir = MakeFixtureDir("index-docs-unchanged-fixture");
+        try
+        {
+            using SqliteConnection connection = new("Data Source=:memory:");
+            connection.Open();
+            foreach (string statement in new DocsSchema().Statements)
+            {
+                using SqliteCommand create = connection.CreateCommand();
+                create.CommandText = statement;
+                create.ExecuteNonQuery();
+            }
+            new IndexDocsTool().Execute(connection, dir, "doc");
+            using SqliteCommand changes = connection.CreateCommand();
+            changes.CommandText = "SELECT total_changes()";
+            long afterFirstRun = (long)changes.ExecuteScalar()!;
+
+            string second = new IndexDocsTool().Execute(connection, dir, "doc");
+
+            Assert.Equal(afterFirstRun, (long)changes.ExecuteScalar()!);
+            Assert.Contains("indexed 1 doc(s) -> 1 section(s)", second);
+        }
+        finally
+        {
             Directory.Delete(dir, recursive: true);
         }
     }

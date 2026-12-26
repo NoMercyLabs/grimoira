@@ -13,6 +13,7 @@ public sealed class BrainStatsTool : ITool
     public string Name => "brain stats";
     public string CliVerb => "brain stats";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help =>
         "brain stats                            health snapshot: node/triple/slot/ref counts, usage " +
         "reinforcement, seam/codekind coverage, freshness, open gaps. No args.";

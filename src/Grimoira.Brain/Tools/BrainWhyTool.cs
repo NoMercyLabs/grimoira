@@ -15,6 +15,7 @@ public sealed class BrainWhyTool : ITool
     public string Name => "brain why";
     public string CliVerb => "brain why";
     public string? McpName => null;
+    public bool IsReadOnly => true;
     public string Help =>
         "brain why <node-key>                   one-node 360 view: the node, its in/out edges, its " +
         "slots, and its channel refs — everything the brain knows about one thing.";
