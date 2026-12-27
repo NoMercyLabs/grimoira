@@ -122,7 +122,7 @@ public sealed class BrainStageTool : ITool
             : Path.Combine(dir, "pending", SessionSlug(sessionId) + ".jsonl");
     }
 
-    /// <summary>Same charset as <c>StoreConnection.Slug</c>: a session id must be safe as a bare file name
+    /// <summary>Same charset as <c>InstanceName.Slug</c>: a session id must be safe as a bare file name
     /// on every OS this runs on, and must never be able to escape the <c>pending/</c> directory via a
     /// path separator smuggled into the id.</summary>
     private static string SessionSlug(string sessionId)

@@ -29,7 +29,7 @@ public sealed class ThinClientAgainstTheRunningServerTests : IDisposable
     {
         _output = output;
         _projectDir = Path.Combine(Path.GetTempPath(), $"test-thin-srv-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
     }
 
     private void StartServer()

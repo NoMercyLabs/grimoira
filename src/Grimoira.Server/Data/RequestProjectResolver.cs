@@ -8,10 +8,9 @@ namespace Grimoira.Server.Data;
 /// <c>Claude-Project-Dir</c> header, then the request's own cwd (the /cli body <c>cwd</c>, the /hooks payload
 /// <c>cwd</c>), then the server's current directory. The two headers are the header-cased form of the
 /// GRIMOIRA_INSTANCE / CLAUDE_PROJECT_DIR env vars the stdio hosts (mcp.cs, grimoira.cs) read, and the name goes
-/// through <see cref="StoreConnection.ResolveInstance(string?, string?, string)"/> so every host slugs it the
-/// same way.
+/// through <see cref="StoreConnection.ResolveInstance"/> so every host names it the same way.
 ///
-/// It never reads the server process's own environment. The server is one process serving every session;
+/// It never reads a project from the server process's own environment. The server is one process serving every session;
 /// started from a session hook it inherits that session's CLAUDE_PROJECT_DIR, and an env fallback would pin
 /// every other session's request to that project.
 /// </summary>
@@ -32,7 +31,8 @@ public static class RequestProjectResolver
         string? projectDir = ProjectDirHeaderOf(context);
         if (string.IsNullOrWhiteSpace(projectDir)) projectDir = requestCwd;
 
-        return StoreConnection.ResolveInstance(instanceHeader, projectDir, Directory.GetCurrentDirectory());
+        return StoreConnection.ResolveInstance(
+            instanceHeader, projectDir, Directory.GetCurrentDirectory(), ServerAddress.ResolveDataDir());
     }
 
     /// <summary>The <c>Claude-Project-Dir</c> header, or null when the request did not send one.</summary>

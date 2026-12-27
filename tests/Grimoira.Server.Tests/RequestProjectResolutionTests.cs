@@ -30,7 +30,7 @@ public sealed class RequestProjectResolutionTests : IDisposable
     public RequestProjectResolutionTests()
     {
         Directory.CreateDirectory(_envProjectDir);
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
         Environment.SetEnvironmentVariable("GRIMOIRA_INSTANCE", _envInstance);
         Environment.SetEnvironmentVariable("CLAUDE_PROJECT_DIR", _envProjectDir);
     }
@@ -112,7 +112,7 @@ public sealed class RequestProjectResolutionTests : IDisposable
 
         await CallMcp(client, null);
 
-        AssertOnlyStore(StoreConnection.ResolveInstance(null, null, Directory.GetCurrentDirectory()));
+        AssertOnlyStore(StoreConnection.ResolveInstance(null, null, Directory.GetCurrentDirectory(), _dataDir));
     }
 
     [Fact]

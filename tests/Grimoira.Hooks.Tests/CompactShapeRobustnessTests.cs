@@ -22,7 +22,7 @@ public class CompactShapeRobustnessTests
     private static string NewTempProjectDir()
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-hooks-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

@@ -1,3 +1,5 @@
+using Grimoira.Store.Data;
+
 namespace Grimoira.Hooks.Data;
 
 /// <summary>
@@ -27,18 +29,8 @@ public static class HookPaths
 {
     public static string ResolveInstance(string? cwd) => ResolveInstance(cwd, projectDir: null);
 
-    public static string ResolveInstance(string? cwd, string? projectDir)
-    {
-        string trimmed = ProjectDir(cwd, projectDir).TrimEnd('\\', '/');
-        string name = Path.GetFileName(trimmed);
-        string slug = Slug(name);
-        return string.IsNullOrWhiteSpace(slug) ? "default" : slug;
-    }
-
-    /// <summary>Same slugging rule as <see cref="Grimoira.Store.Data.StoreConnection.Slug"/>: lowercase,
-    /// letters/digits/-/_ only.</summary>
-    private static string Slug(string text) =>
-        new([.. text.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_')]);
+    public static string ResolveInstance(string? cwd, string? projectDir) =>
+        InstanceName.For(ProjectDir(cwd, projectDir), ResolveDataDir());
 
     /// <summary>
     /// The project a hook works for: <paramref name="projectDir"/> when the caller already resolved it, else
@@ -89,7 +81,7 @@ public static class HookPaths
 
     /// <summary>The data directory ("realm"): <c>GRIMOIRA_DATA_DIR</c>, else <c>~/.grimoira</c>. An empty
     /// value counts as unset. Duplicates <see cref="Grimoira.Store.Data.StoreConnection.ResolveDataDir()"/>
-    /// for the same linked-into-Cli reason as <see cref="Slug"/> above.</summary>
+    /// because this file is linked into Grimoira.Cli.</summary>
     private static string ResolveDataDir()
     {
         string? configured = Environment.GetEnvironmentVariable("GRIMOIRA_DATA_DIR");

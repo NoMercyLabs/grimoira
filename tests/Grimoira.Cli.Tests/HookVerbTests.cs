@@ -16,7 +16,7 @@ public class HookVerbTests
     private static string NewTempProjectDir()
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-cli-hook-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

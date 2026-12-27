@@ -26,7 +26,7 @@ public sealed class ServerHandsOverToTheCurrentBuildTests : IClassFixture<Server
     {
         _builds = builds;
         _output = output;
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed partial class CliEndpointTests : IDisposable
     private string NewProjectDir(string label)
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-cli-srv-{label}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         _projectDirs.Add(dir);
         return dir;
     }

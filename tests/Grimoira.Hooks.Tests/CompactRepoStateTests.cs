@@ -36,7 +36,9 @@ public class CompactRepoStateTests
         // Not under the OS temp folder: the brief skips scratch paths.
         string repo = Path.Combine(AppContext.BaseDirectory, $"test-repostate-{Guid.NewGuid():N}");
         Directory.CreateDirectory(repo);
-        string instance = HookPaths.ResolveInstance(repo);
+        // The repository sits inside Grimoira's own checkout, so the test names its project itself.
+        string projectDir = Path.Combine(Path.GetTempPath(), Path.GetFileName(repo));
+        string instance = HookPaths.ResolveInstance(repo, projectDir);
         string transcript = repo + ".jsonl";
         try
         {
@@ -57,7 +59,7 @@ public class CompactRepoStateTests
             ]);
 
             string payload = JsonSerializer.Serialize(new { transcript_path = transcript, cwd = repo, session_id = "sess-repo" });
-            string stdout = CompactBriefTool.Execute(payload);
+            string stdout = CompactBriefTool.Execute(payload, projectDir);
 
             Assert.Contains("Repo state at compaction", stdout);
             Assert.Contains("main", stdout);

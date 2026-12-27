@@ -125,7 +125,7 @@ This makes the inputs consistent. It does not make Claude's output deterministic
 ## 6. Where your data lives and what leaves your machine
 
 - **Store:** `~/.grimoira/<instance>/grimoira.db`, on every operating system. Set `GRIMOIRA_DATA_DIR` to use another folder.
-- **Instance:** one store. Its name comes from `GRIMOIRA_INSTANCE`, or from the folder of the project Claude is working in.
+- **Instance:** one store. Its name comes from `GRIMOIRA_INSTANCE`, or from the outermost git repository Claude is working in. The [README](README.md#configuration) has the full rule.
 - **Compaction files:** the saved briefs and ledgers sit in the instance folder under `compact/`.
 - **Built command and service:** kept in the plugin's own data folder, in Claude Code's config folder.
 - **Network:** the service listens only on a local named pipe on Windows, or a Unix socket on macOS and Linux, limited to the current user. No network port is open. On macOS and Linux the data folder is set to user-only permissions.

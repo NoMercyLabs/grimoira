@@ -31,7 +31,7 @@ public sealed class HooksEndpointTests : IDisposable
     public HooksEndpointTests()
     {
         _projectDir = Path.Combine(Path.GetTempPath(), $"test-hooks-srv-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
         _instance = Path.GetFileName(_projectDir).ToLowerInvariant();
     }
 

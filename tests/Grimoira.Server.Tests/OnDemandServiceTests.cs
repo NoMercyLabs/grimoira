@@ -25,7 +25,7 @@ public sealed class OnDemandServiceTests : IDisposable
     public OnDemandServiceTests(ITestOutputHelper output)
     {
         _output = output;
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
     }
 
     private static HashSet<int> ServerPids()

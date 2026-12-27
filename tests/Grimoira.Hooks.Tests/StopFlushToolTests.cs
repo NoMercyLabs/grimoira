@@ -19,7 +19,7 @@ public class StopFlushToolTests
     private static string NewTempProjectDir(string label)
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-stop-{label}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

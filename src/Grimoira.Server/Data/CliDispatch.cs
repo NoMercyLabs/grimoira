@@ -443,19 +443,12 @@ public static class CliDispatch
         // the flag-audit guard reads the verbs' flags from it.
         private string? GetFlag(string name) => FlagValue(a, name);
 
-        // Generic instance resolution (explicit --instance already won at the call site): GRIMOIRA_INSTANCE,
-        // else the project dir (CLAUDE_PROJECT_DIR or cwd) basename — the same binary serves any repo, no config.
-        private string ResolveInstance()
-        {
-            string? env = Environment.GetEnvironmentVariable("GRIMOIRA_INSTANCE");
-            if (!string.IsNullOrWhiteSpace(env)) return Slug(env);
-            string? proj = Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR");
-            string dir = string.IsNullOrWhiteSpace(proj) ? cwd : proj;
-            string name = Path.GetFileName(dir.TrimEnd('/', '\\'));
-            return string.IsNullOrWhiteSpace(name) ? "default" : Slug(name);
-        }
-
-        private string Slug(string text) => new([.. text.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_')]);
+        // Explicit --instance already won at the call site.
+        private string ResolveInstance() => StoreConnection.ResolveInstance(
+            Environment.GetEnvironmentVariable("GRIMOIRA_INSTANCE"),
+            Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR"),
+            cwd,
+            dataDir ?? ServerAddress.ResolveDataDir());
 
         // Positional args only — drops every "--flag" AND the value following it (so a flag value never leaks into query terms).
         private List<string> Positionals()

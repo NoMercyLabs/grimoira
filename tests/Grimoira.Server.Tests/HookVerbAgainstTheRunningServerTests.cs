@@ -34,7 +34,7 @@ public sealed class HookVerbAgainstTheRunningServerTests : IDisposable
     {
         _output = output;
         _projectDir = Path.Combine(Path.GetTempPath(), $"test-hook-verb-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_projectDir);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ".git"));
         _instance = Path.GetFileName(_projectDir).ToLowerInvariant();
 
         // GrimoiraCliRunner.Run below (`init`/`project`) runs Grimoira.Server's CliDispatch in THIS process,

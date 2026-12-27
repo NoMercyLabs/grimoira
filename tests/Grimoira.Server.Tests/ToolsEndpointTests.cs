@@ -74,7 +74,7 @@ public sealed class ToolsEndpointTests : IDisposable
     public async Task PostToolResolvesTheProjectFromTheClaudeProjectDirHeader()
     {
         string projectDir = Path.Combine(Path.GetTempPath(), $"test-tools-project-{Guid.NewGuid():N}");
-        string instance = StoreConnection.ResolveInstance(null, projectDir, Directory.GetCurrentDirectory());
+        string instance = StoreConnection.ResolveInstance(null, projectDir, Directory.GetCurrentDirectory(), _dataDir);
         RunningServer.SeedInstance(_dataDir, instance, c => new AddTool().Execute(c, "dir-term", "", "manual", "dir-answer", "src", "", "stated"));
         using RunningServer server = RunningServer.Start(_dataDir);
         using HttpClient client = server.CreateClient();

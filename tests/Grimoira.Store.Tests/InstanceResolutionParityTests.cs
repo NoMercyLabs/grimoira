@@ -3,9 +3,8 @@ using Xunit;
 
 namespace Grimoira.Store.Tests;
 
-// Pins grimoira.cs's ResolveInstance() (grimoira.cs:325-335) so the new code resolves the same instance name
-// for the same inputs. GrimoiraCsResolveInstance/GrimoiraCsSlug below are a verbatim copy of that logic — the
-// oracle this test checks the new code against, not a reimplementation of what the new code "should" do.
+// A named instance and a folder that is not on this machine still resolve as in grimoira.cs:325-335, which is
+// copied verbatim below as the oracle. A folder that does exist follows InstanceName (InstanceNameTests).
 public class InstanceResolutionParityTests
 {
     [Theory]
@@ -18,7 +17,7 @@ public class InstanceResolutionParityTests
     public void ResolvesTheSameInstanceAsGrimoiraCs(string? grimoiraInstanceEnv, string? claudeProjectDirEnv, string currentDirectory)
     {
         string expected = GrimoiraCsResolveInstance(grimoiraInstanceEnv, claudeProjectDirEnv, currentDirectory);
-        string actual = StoreConnection.ResolveInstance(grimoiraInstanceEnv, claudeProjectDirEnv, currentDirectory);
+        string actual = StoreConnection.ResolveInstance(grimoiraInstanceEnv, claudeProjectDirEnv, currentDirectory, dataDir: "/no-stores");
         Assert.Equal(expected, actual);
     }
 
@@ -29,7 +28,7 @@ public class InstanceResolutionParityTests
     [InlineData("")]
     public void SlugsTheSameAsGrimoiraCs(string text)
     {
-        Assert.Equal(GrimoiraCsSlug(text), StoreConnection.Slug(text));
+        Assert.Equal(GrimoiraCsSlug(text), InstanceName.Slug(text));
     }
 
     // --- verbatim copy of grimoira.cs:325-335 ---

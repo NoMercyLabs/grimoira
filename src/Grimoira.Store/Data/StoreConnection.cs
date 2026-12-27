@@ -3,32 +3,20 @@ using Microsoft.Data.Sqlite;
 namespace Grimoira.Store.Data;
 
 /// <summary>
-/// Opening a store: instance resolution and the pragmas every connection needs. Copied from grimoira.cs
-/// (ResolveInstance at grimoira.cs:325, the pragma pair at grimoira.cs:27-35) so the new code observes the
-/// same instance name and the same pragma state as the old CLI for the same inputs.
+/// Opening a store: instance resolution and the pragmas every connection needs. The pragma pair is copied
+/// from grimoira.cs:27-35, so a connection has the same state as in the old CLI.
 /// </summary>
 public static class StoreConnection
 {
-    /// <summary>Resolves the instance name the same way grimoira.cs's ResolveInstance() does, reading the
-    /// process environment and the current directory.</summary>
-    public static string ResolveInstance() => ResolveInstance(
-        Environment.GetEnvironmentVariable("GRIMOIRA_INSTANCE"),
-        Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR"),
-        Directory.GetCurrentDirectory());
-
-    /// <summary>The injectable form of <see cref="ResolveInstance()"/>, so a test can pin every input
-    /// without touching the real process environment or the real current directory.</summary>
-    public static string ResolveInstance(string? grimoiraInstanceEnv, string? claudeProjectDirEnv, string currentDirectory)
+    /// <summary>An instance named by the caller wins; otherwise the project folder decides
+    /// (<see cref="InstanceName.For"/>).</summary>
+    public static string ResolveInstance(
+        string? grimoiraInstanceEnv, string? claudeProjectDirEnv, string currentDirectory, string dataDir)
     {
-        if (!string.IsNullOrWhiteSpace(grimoiraInstanceEnv)) return Slug(grimoiraInstanceEnv);
-        string dir = string.IsNullOrWhiteSpace(claudeProjectDirEnv) ? currentDirectory : claudeProjectDirEnv;
-        string name = Path.GetFileName(dir.TrimEnd('/', '\\'));
-        return string.IsNullOrWhiteSpace(name) ? "default" : Slug(name);
+        if (!string.IsNullOrWhiteSpace(grimoiraInstanceEnv)) return InstanceName.Slug(grimoiraInstanceEnv);
+        string projectDir = string.IsNullOrWhiteSpace(claudeProjectDirEnv) ? currentDirectory : claudeProjectDirEnv;
+        return InstanceName.For(projectDir, dataDir);
     }
-
-    /// <summary>Same slugging rule as grimoira.cs's Slug(): lowercase, letters/digits/-/_ only.</summary>
-    public static string Slug(string text) =>
-        new([.. text.ToLowerInvariant().Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_')]);
 
     /// <summary>Opens the sqlite file at <paramref name="dbPath"/> and applies the pragmas every
     /// Grimoira connection needs, exactly as grimoira.cs does before it touches the schema.</summary>

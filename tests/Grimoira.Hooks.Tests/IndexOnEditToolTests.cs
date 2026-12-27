@@ -20,7 +20,7 @@ public class IndexOnEditToolTests
     private static string NewTempProjectDir(string label)
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-hooks-edit-{label}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

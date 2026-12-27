@@ -50,7 +50,7 @@ public class PatternWatchToolTests
     private static string NewTempProjectDir(string label)
     {
         string dir = Path.Combine(Path.GetTempPath(), $"test-hooks-{label}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

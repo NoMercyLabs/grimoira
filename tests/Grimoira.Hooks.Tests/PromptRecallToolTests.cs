@@ -25,10 +25,10 @@ public class PromptRecallToolTests
 
     private static string NewTempProjectDir(string label)
     {
-        // The instance name is the basename of "cwd" (HookPaths.ResolveInstance); "test-" lets the shared
-        // cleanup guard remove it.
+        // A git repository has its own instance, named after its folder; "test-" lets the shared cleanup
+        // guard remove it.
         string dir = Path.Combine(Path.GetTempPath(), $"test-recall-{label}-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

@@ -68,7 +68,14 @@ The first call after the build creates your data folder:
 ~/.grimoira/<instance>/grimoira.db
 ```
 
-An instance is one store. Its name comes from `GRIMOIRA_INSTANCE`, or from the folder of the project Claude is working in.
+An instance is one store, and one project has one instance. Its name comes from `GRIMOIRA_INSTANCE`, or from the project Claude is working in:
+
+- In a git repository it is the name of that repository's folder, from any folder inside it.
+- A worktree uses the store of the repository it belongs to.
+- A repository inside another repository uses the store of the outer one.
+- A folder outside git shares the store `default`. A store that already has the folder's name stays in use.
+
+To give a folder its own store anyway, set `GRIMOIRA_INSTANCE` or pass `--instance`.
 
 ## If you used it as Grimora
 

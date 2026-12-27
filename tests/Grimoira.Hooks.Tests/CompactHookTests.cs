@@ -16,11 +16,10 @@ public class CompactHookTests
 {
     private static string NewTempProjectDir()
     {
-        // The instance name is derived from the basename of "cwd" (HookPaths.ResolveInstance), so the
-        // temp project directory's name IS the test instance name. Prefixed with "test-" so
+        // A git repository has its own instance, named after its folder. Prefixed with "test-" so
         // GrimoiraCliRunner.DeleteInstance (the shared cleanup guard) accepts removing it.
         string dir = Path.Combine(Path.GetTempPath(), $"test-hooks-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
         return dir;
     }
 

@@ -70,7 +70,7 @@ public sealed class CliVerbOutlivingItsTimeoutTests : IDisposable
         Assert.False(idle.WaitForDrain(TimeSpan.FromMilliseconds(300)));
         _release.Set();
         Assert.True(idle.WaitForDrain(TimeSpan.FromSeconds(10)));
-        string instance = StoreConnection.ResolveInstance(null, _projectDir, Directory.GetCurrentDirectory());
+        string instance = StoreConnection.ResolveInstance(null, _projectDir, Directory.GetCurrentDirectory(), _dataDir);
         Assert.True(store.Acquire(instance).Gate.Wait(TimeSpan.FromSeconds(5)), "the orphan verb never released the project gate");
     }
 }
