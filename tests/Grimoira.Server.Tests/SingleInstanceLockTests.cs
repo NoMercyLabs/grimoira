@@ -46,6 +46,29 @@ public class SingleInstanceLockTests
         }
     }
 
+    // A read-only lock file refuses this process the way a sandbox does. Unhandled, it ended in a Windows error box.
+    [Fact]
+    public async Task ALockTheServerMayNotOpenEndsItWithOneClearLine()
+    {
+        string dataDir = Directory.CreateTempSubdirectory("grimoira-single-instance-").FullName;
+        string lockPath = Path.Combine(dataDir, "server.lock");
+        await File.WriteAllTextAsync(lockPath, "");
+        File.SetAttributes(lockPath, FileAttributes.ReadOnly);
+        try
+        {
+            (string errors, int exitCode) = await RunningServer.RunToExitAsync(dataDir);
+
+            Assert.Equal(1, exitCode);
+            string line = Assert.Single(errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            Assert.Contains($"may not write in {dataDir}", line);
+        }
+        finally
+        {
+            File.SetAttributes(lockPath, FileAttributes.Normal);
+            Directory.Delete(dataDir, recursive: true);
+        }
+    }
+
     // The service holds server.lock until its exit record is written. The lock handle is referred to by nothing after
     // startup, so without an explicit hold a garbage collection (the stop itself runs one) closes it: the lock is free
     // while the service still stops, a second service can start on the data directory, and a client reads a missing

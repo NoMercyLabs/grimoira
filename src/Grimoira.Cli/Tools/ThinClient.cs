@@ -38,10 +38,7 @@ public static class ThinClient
             LostCallGuard guard = new(dataDir, RefusedConnectionRetry.DefaultWaitBudget);
             if (!RefusedConnectionRetry.TrySend(() => Send(client, args, cwd, instanceEnv, projectDirEnv, guard.CallId), ensureServer, out HttpResponseMessage? response, guard))
             {
-                string why = File.Exists(serverExe)
-                    ? $"started {serverExe}, but /health did not answer within {ServerAutoStart.DefaultMaxWait.TotalSeconds:0} s"
-                    : $"no server to start at {serverExe}";
-                stderr.WriteLine($"error: the grimoira server for {dataDir} is not running ({why}).");
+                stderr.WriteLine($"error: the grimoira server for {dataDir} does not answer ({ServerAutoStart.WhyDown(dataDir, serverExe)}).");
                 return 1;
             }
 

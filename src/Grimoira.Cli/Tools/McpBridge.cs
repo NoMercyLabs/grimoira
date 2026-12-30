@@ -61,10 +61,7 @@ public static class McpBridge
             tools = FetchTools(client, dataDir, ensureServer, out string? failure);
             if (failure is not null)
             {
-                string why = File.Exists(serverExe)
-                    ? $"started {serverExe}, but it did not answer within {ServerAutoStart.DefaultMaxWait.TotalSeconds:0} s"
-                    : $"no server to start at {serverExe}";
-                stderr.WriteLine($"error: grimoira mcp: the grimoira server for {dataDir} is not running ({why}).");
+                stderr.WriteLine($"error: grimoira mcp: the grimoira server for {dataDir} does not answer ({ServerAutoStart.WhyDown(dataDir, serverExe)}).");
                 return 1;
             }
         }
@@ -76,7 +73,7 @@ public static class McpBridge
 
         McpServerOptions options = new()
         {
-            ServerInfo = new Implementation { Name = "grimoira", Version = "2.3.0" },
+            ServerInfo = new Implementation { Name = "grimoira", Version = "2.3.1" },
             Capabilities = new ServerCapabilities { Tools = new ToolsCapability() },
             Handlers = new McpServerHandlers
             {

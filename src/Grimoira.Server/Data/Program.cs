@@ -14,16 +14,11 @@ if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GRIMOIRA_DATA_DIR")
 string dataDir = ServerAddress.ResolveDataDir();
 string projectRoot = Environment.GetEnvironmentVariable("CLAUDE_PROJECT_DIR") ?? Directory.GetCurrentDirectory();
 
-Directory.CreateDirectory(dataDir);
-
 // `using` keeps the lock handle alive to the end of the program, after the exit record is written. A plain local is
 // dead after the null check, so a garbage collection (the stop runs one) would close it and free the lock early.
-using FileStream? instanceLock = ProcessOwner.TryAcquireSingleInstanceLock(dataDir);
+using FileStream? instanceLock = ProcessOwner.LockOrExplain(dataDir, Console.Error);
 if (instanceLock is null)
 {
-    Console.Error.WriteLine(
-        $"Grimoira.Server is already running for {dataDir} (another process holds server.lock there). " +
-        "Only one instance may run per data directory; stop it before starting another.");
     Environment.Exit(1);
     return;
 }

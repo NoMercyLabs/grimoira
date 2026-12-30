@@ -262,6 +262,28 @@ public static partial class ProcessOwner
         }
     }
 
+    /// <summary><see cref="TryAcquireSingleInstanceLock"/> for the start of the server: without the lock it writes one
+    /// line that says why. An exception that leaves the program shows a Windows error box, even without a console.</summary>
+    public static FileStream? LockOrExplain(string dataDir, TextWriter errors)
+    {
+        try
+        {
+            FileStream? instanceLock = TryAcquireSingleInstanceLock(dataDir);
+            if (instanceLock is null)
+            {
+                errors.WriteLine(
+                    $"Grimoira.Server is already running for {dataDir} (another process holds server.lock there). " +
+                    "Only one instance may run per data directory; stop it before starting another.");
+            }
+            return instanceLock;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            errors.WriteLine($"Grimoira.Server did not start: this process may not write in {dataDir}.");
+            return null;
+        }
+    }
+
     [GeneratedRegex(@"^[a-f0-9-]{36}\.json$", RegexOptions.None, RegexTimeout.Milliseconds)]
     private static partial Regex ProcessRecordFileName();
 }

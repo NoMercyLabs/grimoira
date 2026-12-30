@@ -25,13 +25,7 @@ internal sealed class RunningServer : IDisposable
 
     public static RunningServer Start(string dataDir, IReadOnlyDictionary<string, string>? environment = null)
     {
-        ProcessStartInfo psi = new("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        psi.ArgumentList.Add(Path.Combine(ServerDir, "Grimoira.Server.dll"));
-        psi.Environment["GRIMOIRA_DATA_DIR"] = dataDir;
-        psi.Environment.Remove("CLAUDE_PROJECT_DIR");
-        psi.Environment.Remove("GRIMOIRA_INSTANCE");
-        foreach ((string key, string value) in environment ?? new Dictionary<string, string>()) psi.Environment[key] = value;
-        Process process = Process.Start(psi)!;
+        Process process = StartProcess(dataDir, environment);
         _ = process.StandardOutput.ReadToEndAsync();
         _ = process.StandardError.ReadToEndAsync();
         RunningServer server = new(dataDir, process);
@@ -48,6 +42,35 @@ internal sealed class RunningServer : IDisposable
         }
         server.Dispose();
         throw new InvalidOperationException("the test server never answered /health over the pipe");
+    }
+
+    /// <summary>For a server that must refuse to start: what it wrote as errors, and its exit code.</summary>
+    public static async Task<(string Errors, int ExitCode)> RunToExitAsync(string dataDir)
+    {
+        using Process process = StartProcess(dataDir, environment: null);
+        using CancellationTokenSource limit = new(TimeSpan.FromSeconds(20));
+        try
+        {
+            _ = process.StandardOutput.ReadToEndAsync(limit.Token);
+            string errors = await process.StandardError.ReadToEndAsync(limit.Token);
+            await process.WaitForExitAsync(limit.Token);
+            return (errors, process.ExitCode);
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+    }
+
+    private static Process StartProcess(string dataDir, IReadOnlyDictionary<string, string>? environment)
+    {
+        ProcessStartInfo psi = new("dotnet") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        psi.ArgumentList.Add(Path.Combine(ServerDir, "Grimoira.Server.dll"));
+        psi.Environment["GRIMOIRA_DATA_DIR"] = dataDir;
+        psi.Environment.Remove("CLAUDE_PROJECT_DIR");
+        psi.Environment.Remove("GRIMOIRA_INSTANCE");
+        foreach ((string key, string value) in environment ?? new Dictionary<string, string>()) psi.Environment[key] = value;
+        return Process.Start(psi)!;
     }
 
     /// <summary>Creates the project's store (schema included) under <paramref name="dataDir"/> and runs <paramref name="seed"/> on it.</summary>

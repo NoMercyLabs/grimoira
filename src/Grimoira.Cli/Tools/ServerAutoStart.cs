@@ -47,9 +47,39 @@ public static class ServerAutoStart
     /// server executable.</summary>
     public static bool EnsureRunning(string dataDir, string serverExe) => EnsureRunning(
         () => IsHealthy(dataDir, HealthProbeTimeout),
-        () => StartDetached(serverExe),
+        () => MayWrite(dataDir) && StartDetached(serverExe),
         DefaultMaxWait,
         TimeSpan.FromMilliseconds(250));
+
+    /// <summary>False when this process is refused in the data directory, as in a sandbox. The running server's pipe
+    /// refuses it too, so it looks down from here, and a server started from here could not open its lock.</summary>
+    private static bool MayWrite(string dataDir)
+    {
+        try
+        {
+            string probe = Path.Combine(dataDir, $".write-check-{Guid.NewGuid():N}");
+            using FileStream file = new(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose);
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            // No folder yet (the server makes it) or a full disk: the server itself says what is wrong.
+            return true;
+        }
+    }
+
+    /// <summary>Why no server answers for <paramref name="dataDir"/> after <see cref="EnsureRunning(string, string)"/>.</summary>
+    public static string WhyDown(string dataDir, string serverExe)
+    {
+        if (!File.Exists(serverExe)) return $"no server to start at {serverExe}";
+        return MayWrite(dataDir)
+            ? $"started {serverExe}, but it did not answer within {DefaultMaxWait.TotalSeconds:0} s"
+            : "this process may not write in the data folder, so it cannot reach or start the server";
+    }
 
     /// <summary>The data directory ("realm") Grimoira.Server uses, and so the pipe/socket it is reached on is
     /// derived from: <c>GRIMOIRA_DATA_DIR</c>, else <c>~/.grimoira</c>.</summary>
